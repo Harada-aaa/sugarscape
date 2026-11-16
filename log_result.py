@@ -145,7 +145,27 @@ LOG_RESULT_GROUPS = (
 			("four_nanojev_talk", "nanojev(talk)", "#1b9e77"),
 		),
 	),
-
+	(
+		"Battle Results",
+		(
+			("battle_normal", "normal", "#d95f02"),
+			("battle_llama3_2", "llama3.2-3b", "#1b9e77"),
+			("battle_jev", "jev", "#7570b3"),	
+			("battle_nanojev", "nanojev", "#e7298a"),
+			("battle_nimblev3", "nimblev3", "#045cff"),
+			("battle_clef", "clef", "#52024E"),
+			("battle_gemma4", "gemma4", "#000705"),
+			("battle_hybrid", "hybrid", "#FF7F00"),
+		),
+	),
+	(
+		"Group Results",
+		(
+			("group_normal", "normal", "#d95f02"),
+			("group_llm", "llm", "#1b9e77"),
+			("group_jev", "jev", "#7570b3"),	
+		),
+	),
 )
 
 def load_records(path: Path) -> list[dict]:

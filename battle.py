@@ -199,6 +199,47 @@ class BattleSugarscape(Sugarscape):
 	# ------------------------------------------------------------------
 	# Reporting
 	# ------------------------------------------------------------------
+	def updateRuntimeStats(self):
+		"""Add faction-level social indicators to the shared runtime record."""
+		super().updateRuntimeStats()
+		factionStats = {}
+		for factionID, config in self.factionConfigs.items():
+			tribe = (factionID - 1) % max(1, self.configuration["environmentMaxTribes"])
+			agents = [agent for agent in self.agents if agent.tribe == tribe and agent.isAlive()]
+			wealths = [agent.sugar + agent.spice for agent in agents]
+			population = len(agents)
+			totalWealth = sum(wealths)
+			factionStats[str(factionID)] = {
+				"label": config["simulationMode"],
+				"population": population,
+				"totalHappiness": round(sum(agent.happiness for agent in agents), 2),
+				"meanHappiness": round(
+					sum(agent.happiness for agent in agents) / population, 2
+				) if population else 0,
+				"meanWealthHappiness": round(
+					sum(agent.wealthHappiness for agent in agents) / population, 2
+				) if population else 0,
+				"meanWealth": round(totalWealth / population, 2) if population else 0,
+				"giniCoefficient": self.factionGiniCoefficient(wealths),
+			}
+		self.runtimeStats["factionStats"] = factionStats
+
+	@staticmethod
+	def factionGiniCoefficient(wealths):
+		"""Return the normalized Gini coefficient for one faction."""
+		if not wealths:
+			return 0
+		sortedWealths = sorted(wealths)
+		totalWealth = sum(sortedWealths)
+		if totalWealth == 0:
+			return 1
+		weightedTotal = sum((index + 1) * wealth for index, wealth in enumerate(sortedWealths))
+		return round(
+			(2 * weightedTotal) / (len(sortedWealths) * totalWealth)
+			- (len(sortedWealths) + 1) / len(sortedWealths),
+			3,
+		)
+
 	def printFactionSummary(self):
 		stats = {}
 		for a in self.agents:
