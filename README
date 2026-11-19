@@ -26,6 +26,8 @@ python3 log_result.py --input logs/default.json --output assets
 python3 battle_result.py
     Plot the social indicators of each battle faction separately. Battles
     must be run with the current battle.py so their logs contain factionStats.
+    A companion *_analysis.png chart contains the faction-level FFT
+    frequency-response analysis.
 
 Makefile Options:
 make clean
