@@ -1,5 +1,6 @@
 """Statistics and log output methods for Sugarscape."""
 
+import csv
 import json
 import math
 import sys
@@ -649,13 +650,12 @@ class SugarscapeStatisticsMethods:
             logString = ""
             # Ensure consistent ordering for CSV format
             if log == self.agentLog:
+                writer = csv.writer(log, lineterminator="\n")
                 for agentStats in stats:
-                    for stat in agentStats:
-                        if logString == "":
-                            logString += f"{agentStats[stat]}"
-                        else:
-                            logString += f",{agentStats[stat]}"
-                    logString += "\n"
+                    writer.writerow([
+                        json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else value
+                        for value in agentStats.values()
+                    ])
             else:
                 for stat in sorted(stats):
                     if logString == "":

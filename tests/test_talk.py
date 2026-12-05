@@ -256,6 +256,39 @@ class TestAgentTalkIntegration(unittest.TestCase):
         self.assertEqual(state["y"], 3)
         self.assertEqual(state["memory"], a.memory)
 
+    def test_agent_log_contains_conversation_for_both_agents(self):
+        import csv
+        import io
+
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 2, 2)
+        listener = self._create_agent_at(s, 2, 2, 3)
+        speaker.timestep = 1
+        listener.timestep = 1
+        listener.updateRuntimeStats()
+
+        dialogue = [
+            {"speaker": 1, "message": 'I have sugar, "maybe".'},
+            {"speaker": 2, "message": "Let's forage together."},
+        ]
+        s.llmClient.talk.return_value = dialogue
+        conversation = speaker.talk(listener)
+        speaker.updateRuntimeStats()
+
+        self.assertEqual(speaker.runtimeStats["conversations"], [conversation])
+        self.assertEqual(listener.runtimeStats["conversations"], [conversation])
+
+        s.agentLog = io.StringIO()
+        s.logFormat = "csv"
+        s.agentLogStarted = False
+        s.startLog(s.agentLog)
+        rows = list(csv.reader(io.StringIO(s.agentLog.getvalue())))
+        headers = rows[0]
+        conversationIndex = headers.index("conversations")
+        for row in rows[1:]:
+            self.assertEqual(len(row), len(headers))
+            self.assertEqual(json.loads(row[conversationIndex]), [conversation])
+
     def test_talk_uses_paper_sized_message_area(self):
         s = self._create_test_sugarscape()
         speaker = self._create_agent_at(s, 1, 2, 2)

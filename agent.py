@@ -214,6 +214,7 @@ class Agent:
                              "sugar": round(self.sugar, 2), "spice": round(self.spice, 2), "sugarGained": 0,
                              "spiceGained": 0, "wealthGained": 0, "movement": self.findMovement(), "timeToLive": 0,
                              "energy": round(self.energy, 2), "energyGained": 0, "energyShared": 0, "energyStolen": 0,
+                             "conversations": [],
                              "depression": self.depressed, "compositeHappiness": 0, "preyKilled": False,
                              "preyWealth": 0, "tradePartners": 0, "diseasesSpread": 0, "mates": 0,
                              "neighbors": 0, "validMoves": 0, "moveRank": 0, "lendingPartners": 0,
@@ -967,6 +968,9 @@ class Agent:
         neighbor.conversations.append(conversation)
         if hasattr(sugarscape, "conversations"):
             sugarscape.conversations.append(conversation)
+        for participant in (self, neighbor):
+            if participant.runtimeStats.get("timestep") == self.timestep:
+                participant.runtimeStats.setdefault("conversations", []).append(conversation)
 
         if self.energyEnabled:
             messageCost = self.findMessageEnergyCost()
@@ -2172,6 +2176,10 @@ class Agent:
                              "spiceGained": round(spiceGained, 2), "wealthGained": round(wealthGained, 2), "movement": self.findMovement(), "timeToLive": round(self.timeToLive, 1),
                              "energy": round(self.energy, 2), "energyGained": round(energyGained, 2),
                              "energyShared": self.lastEnergyShared, "energyStolen": self.lastEnergyStolen, "energyAction": self.lastEnergyAction,
+                             "conversations": [
+                                 conversation for conversation in self.conversations
+                                 if conversation["timestep"] == self.timestep
+                             ],
                              "depression": self.depressed, "compositeHappiness": round(self.happiness, 1), "preyKilled": preyKilled,
                              "preyWealth": preyWealth, "tradePartners": tradePartners, "diseasesSpread": diseasesSpread, "mates": mates,
                              "neighbors": len(self.neighbors), "validMoves": self.lastValidMoves, "moveRank": self.lastMoveRank, "lendingPartners": loans,
