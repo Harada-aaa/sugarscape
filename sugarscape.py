@@ -239,7 +239,7 @@ def verifyConfiguration(configuration):
     configuration.setdefault("agentEnergyMovementCost", 2)
     configuration.setdefault("agentEnergyStayCost", 1)
     configuration.setdefault("agentEnergyMessageCost", 1)
-    configuration.setdefault("agentEnergyReproductionCost", 150)
+    configuration.setdefault("agentEnergyReproductionCost", 300)
     configuration.setdefault("agentEnergyPopulationLimit", 60)
     configuration.setdefault("environmentMaxEnergy", 50)
     configuration.setdefault("environmentEnergyRegrowRate", 1)

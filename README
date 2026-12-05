@@ -256,7 +256,7 @@ energyEnabled: bool
     When enabled, each agent holds an energy reserve, dies when energy reaches 0, and can use energy-source cells.
     Moving costs agentEnergyMovementCost, staying costs agentEnergyStayCost, sending a message costs agentEnergyMessageCost, and reproducing costs agentEnergyReproductionCost. Entering an energy-source cell collects its stored energy and removes the source until it regenerates.
     Agents may act on visible agents with "Share: <id>-<amount>" to transfer energy or "Attack: <id>" to remove the target and steal its energy.
-    Default: false
+    Default: false when omitted. The provided simulation presets enable it to apply the configured reproduction energy cost.
 
 agentEnergyMessageCost: float
     Set the energy spent by each speaker when agents exchange a message.
