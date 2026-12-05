@@ -5,7 +5,7 @@ import re
 import sys
 
 
-MEMORY_LENGTH = 3
+MEMORY_LENGTH = 10
 
 
 class Agent:

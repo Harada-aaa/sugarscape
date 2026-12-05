@@ -161,6 +161,25 @@ class TestLLMClientsTalk(unittest.TestCase):
             self.assertEqual(len(result), 2)
             self.assertEqual(result[0]["speaker"], 5)
 
+    def test_ollama_talk_prompt_explains_survival_and_grounding(self):
+        client = ollama_client.OllamaClient("http://127.0.0.1:11434", "test-model", 10)
+        states = {
+            "id": 5,
+            "sugar": 1,
+            "spice": 2,
+            "sugarMetabolism": 1,
+            "spiceMetabolism": 1,
+        }
+        with patch.object(client, "_request", return_value={"dialogue": []}) as request:
+            client.talk(states, {"id": 6, "sugar": 5, "spice": 3})
+
+        instruction = request.call_args.args[0]["instruction"]
+        self.assertIn("dies of starvation", instruction)
+        self.assertIn("sugarMetabolism sugar and spiceMetabolism spice", instruction)
+        self.assertIn("do not invent resources", instruction)
+        self.assertIn("do not claim that a trade", instruction)
+        self.assertIn("using the supplied IDs", instruction)
+
     def test_ollama_client_talk_parallel(self):
         client = ollama_client.OllamaClient("http://127.0.0.1:11434", "test-model", 10)
         mock_response = {"dialogue": [{"speaker": 0, "message": "Hi"}]}
