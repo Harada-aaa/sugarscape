@@ -203,7 +203,10 @@ class JevClient:
 
         question = {
             "type": "choice",
-            "instructions": "Select the most appropriate conversational dialogue between these two agents.",
+            "instructions": (
+                "Select the most appropriate conversational dialogue between these two agents. "
+                "Use their current states and recent memory/conversation history for context."
+            ),
             "criteria": criteria
         }
 

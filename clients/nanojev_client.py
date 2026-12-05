@@ -244,7 +244,8 @@ class NanoJevClient:
 
         state_desc = (
             f"Speaker {speaker_id} (sugar={speaker_state.get('sugar', 0)}, spice={speaker_state.get('spice', 0)}) "
-            f"meets Listener {listener_id} (sugar={listener_state.get('sugar', 0)}, spice={listener_state.get('spice', 0)})."
+            f"meets Listener {listener_id} (sugar={listener_state.get('sugar', 0)}, spice={listener_state.get('spice', 0)}). "
+            f"Recent memory: {json.dumps({'speaker': speaker_state.get('memory', []), 'listener': listener_state.get('memory', [])})}"
         )
 
         criteria = {
@@ -258,7 +259,10 @@ class NanoJevClient:
             "questions": {
                 "dialogue": {
                     "type": "choice",
-                    "instructions": "Select the most appropriate conversational dialogue between these two agents.",
+                    "instructions": (
+                        "Select the most appropriate conversational dialogue between these two agents, "
+                        "considering their current resources and recent memory."
+                    ),
                     "criteria": criteria
                 }
             }

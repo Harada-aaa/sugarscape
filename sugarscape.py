@@ -347,6 +347,13 @@ def verifyConfiguration(configuration):
     configuration.setdefault("agentTalkMaxNeighbors", 1)
     if configuration["agentTalkMaxNeighbors"] <= 0:
         configuration["agentTalkMaxNeighbors"] = 1
+    configuration.setdefault("agentTalkRange", 3)
+    if (
+        not isinstance(configuration["agentTalkRange"], int)
+        or isinstance(configuration["agentTalkRange"], bool)
+        or configuration["agentTalkRange"] < 0
+    ):
+        configuration["agentTalkRange"] = 3
     configuration.setdefault("resumeFromLog", True)
     if not isinstance(configuration["resumeFromLog"], bool):
         configuration["resumeFromLog"] = True

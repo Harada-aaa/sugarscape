@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.request
 
-from .prompts import MOVEMENT_SURVIVAL_POLICY
+from .prompts import CONVERSATION_POLICY, MOVEMENT_SURVIVAL_POLICY
 
 
 class OllamaClient:
@@ -102,20 +102,7 @@ class OllamaClient:
         prompt = {
             "speaker": speaker_state,
             "listener": listener_state,
-            "instruction": (
-                "Write a brief, natural conversation between these two nearby Sugarscape agents. "
-                "Ground each agent's statements in the supplied states; do not invent resources, "
-                "location details, past events, trades, or promises. Each timestep, an agent "
-                "consumes sugarMetabolism sugar and spiceMetabolism spice. After consumption, "
-                "the agent dies of starvation if either resource is below 0, or if a resource "
-                "is 0 while its metabolism is positive. Treat survival as urgent: compare each "
-                "agent's sugar and spice reserves with its metabolism, mention a scarce resource "
-                "when relevant, and encourage gathering enough to keep post-consumption reserves "
-                "above 0. Agents may discuss possible cooperation, but do not claim that a trade "
-                "or other action has occurred unless the supplied states say so. Return exactly "
-                "one short message (1-2 sentences) per agent, using the supplied IDs, as JSON in "
-                "the form {\"dialogue\": [{\"speaker\": <id>, \"message\": \"<sentence>\"}]}."
-            )
+            "instruction": CONVERSATION_POLICY,
         }
         try:
             answer = self._request(prompt)

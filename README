@@ -253,12 +253,16 @@ agentDistributionMode: string
     Default: "uniform"
 
 agentTalk: boolean
-    Enable natural language conversations between nearby agents when simulationMode is "llm", "jev", or "hybrid".
+    Enable natural-language conversations between agents in the configured message range when simulationMode is "llm", "jev", or "hybrid". Recent conversations are included in agent memory for subsequent decisions.
     Default: true when simulationMode is "llm", "jev", or "hybrid", false otherwise
 
 agentTalkMaxNeighbors: integer
-    Maximum number of nearby neighbors an agent can initiate a conversation with in a single timestep.
+    Maximum number of agents within agentTalkRange an agent can initiate a conversation with in a single timestep.
     Default: 1
+
+agentTalkRange: integer
+    Conversation range measured as a Chebyshev radius on the grid. The default 3 allows communication within a 7x7 area, including diagonals; toroidal environments wrap across edges.
+    Default: 3
 
 
 vllmEndpoint: string

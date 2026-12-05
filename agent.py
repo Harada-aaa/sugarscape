@@ -654,7 +654,8 @@ class Agent:
             "movement": self.movement,
             "happiness": round(self.happiness, 2),
             "x": self.cell.x if self.cell else None,
-            "y": self.cell.y if self.cell else None
+            "y": self.cell.y if self.cell else None,
+            "memory": self.getDecisionMemory()
         }
 
     def talk(self, neighbor):
@@ -712,7 +713,26 @@ class Agent:
         if sugarscape.configuration.get("agentTalk", True) is False:
             return
 
-        livingNeighbors = [n for n in self.neighbors if n is not None and n.isAlive()]
+        environment = self.cell.environment
+        talkRange = sugarscape.configuration.get("agentTalkRange", 3)
+        livingNeighbors = {}
+        for xOffset in range(-talkRange, talkRange + 1):
+            x = self.cell.x + xOffset
+            if environment.wraparound:
+                x %= environment.width
+            elif x < 0 or x >= environment.width:
+                continue
+            for yOffset in range(-talkRange, talkRange + 1):
+                y = self.cell.y + yOffset
+                if environment.wraparound:
+                    y %= environment.height
+                elif y < 0 or y >= environment.height:
+                    continue
+                neighbor = environment.findCell(x, y).agent
+                if neighbor is not None and neighbor != self and neighbor.isAlive():
+                    livingNeighbors[neighbor.ID] = neighbor
+
+        livingNeighbors = list(livingNeighbors.values())
         if not livingNeighbors:
             return
 

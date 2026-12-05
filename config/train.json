@@ -141,6 +141,7 @@
         "simulationMode": "llm",
         "agentTalk": false,
         "agentTalkMaxNeighbors": 1,
+        "agentTalkRange": 3,
         "vllmEndpoint": "http://127.0.0.1:8000/v1",
         "vllmModel": "meta-llama/Llama-3.1-8B-Instruct",
         "vllmOptions": {},

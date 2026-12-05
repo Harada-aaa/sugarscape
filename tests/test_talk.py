@@ -169,15 +169,17 @@ class TestLLMClientsTalk(unittest.TestCase):
             "spice": 2,
             "sugarMetabolism": 1,
             "spiceMetabolism": 1,
+            "memory": [{"timestep": 1, "conversations": [{"dialogue": [{"message": "Let's forage together."}]}]}],
         }
         with patch.object(client, "_request", return_value={"dialogue": []}) as request:
             client.talk(states, {"id": 6, "sugar": 5, "spice": 3})
 
+        prompt = request.call_args.args[0]
+        self.assertIn("Let's forage together.", str(prompt["speaker"]["memory"]))
         instruction = request.call_args.args[0]["instruction"]
-        self.assertIn("dies of starvation", instruction)
+        self.assertIn("die if a resource is below", instruction)
         self.assertIn("sugarMetabolism sugar and spiceMetabolism spice", instruction)
-        self.assertIn("do not invent resources", instruction)
-        self.assertIn("do not claim that a trade", instruction)
+        self.assertIn("Do not invent resources", instruction)
         self.assertIn("using the supplied IDs", instruction)
 
     def test_ollama_client_talk_parallel(self):
@@ -246,11 +248,36 @@ class TestAgentTalkIntegration(unittest.TestCase):
     def test_agent_get_talk_state(self):
         s = self._create_test_sugarscape()
         a = self._create_agent_at(s, 1, 2, 3)
+        a.memory = [{"timestep": 1, "conversations": [{"dialogue": [{"message": "Forage east."}]}]}]
         state = a.getTalkState()
         self.assertEqual(state["id"], 1)
         self.assertEqual(state["sugar"], a.sugar)
         self.assertEqual(state["x"], 2)
         self.assertEqual(state["y"], 3)
+        self.assertEqual(state["memory"], a.memory)
+
+    def test_talk_uses_paper_sized_message_area(self):
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 2, 2)
+        self._create_agent_at(s, 2, 5, 5)
+        self._create_agent_at(s, 3, 6, 2)
+        s.configuration["agentTalkMaxNeighbors"] = 2
+        s.llmClient.talk.return_value = [{"speaker": 1, "message": "Let's forage nearby."}]
+
+        speaker.doTalk()
+
+        self.assertEqual(s.llmClient.talk.call_count, 1)
+        self.assertEqual(s.llmClient.talk.call_args_list[0].args[1]["id"], 2)
+
+    def test_talk_range_wraps_across_torus_edges(self):
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 0, 0)
+        self._create_agent_at(s, 2, s.environment.width - 1, s.environment.height - 1)
+        s.llmClient.talk.return_value = [{"speaker": 1, "message": "Hello."}]
+
+        speaker.doTalk()
+
+        self.assertEqual(s.llmClient.talk.call_count, 1)
 
     def test_agent_talk_success(self):
         s = self._create_test_sugarscape()
