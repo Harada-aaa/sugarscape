@@ -5,7 +5,7 @@ import re
 import sys
 
 
-MEMORY_LENGTH = 10
+MEMORY_LENGTH = 3
 
 # Fixed energy costs and rewards. They can be overridden with configuration
 # options, but these values are the defaults described by the energy model.
@@ -953,9 +953,21 @@ class Agent:
 
         speakerState = self.getTalkState()
         listenerState = neighbor.getTalkState()
+        maxMessageLength = sugarscape.configuration.get("agentTalkMaxLength", 250)
+        speakerState["maxMessageLength"] = maxMessageLength
+        listenerState["maxMessageLength"] = maxMessageLength
         dialogue = sugarscape.llmClient.talk(speakerState, listenerState)
         if dialogue is None:
             return None
+        dialogue = [
+            {
+                **turn,
+                "message": str(turn["message"])[:maxMessageLength],
+            }
+            if isinstance(turn, dict) and "message" in turn and turn["message"] is not None
+            else turn
+            for turn in dialogue
+        ]
 
         conversation = {
             "timestep": self.timestep,

@@ -360,6 +360,13 @@ def verifyConfiguration(configuration):
     configuration.setdefault("agentTalkMaxNeighbors", 1)
     if configuration["agentTalkMaxNeighbors"] <= 0:
         configuration["agentTalkMaxNeighbors"] = 1
+    configuration.setdefault("agentTalkMaxLength", 250)
+    if (
+        not isinstance(configuration["agentTalkMaxLength"], int)
+        or isinstance(configuration["agentTalkMaxLength"], bool)
+        or configuration["agentTalkMaxLength"] <= 0
+    ):
+        configuration["agentTalkMaxLength"] = 250
     configuration.setdefault("agentTalkRange", 3)
     if (
         not isinstance(configuration["agentTalkRange"], int)

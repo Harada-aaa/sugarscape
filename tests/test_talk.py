@@ -336,6 +336,23 @@ class TestAgentTalkIntegration(unittest.TestCase):
         self.assertEqual(a1.lastTalkPartners, 1)
         self.assertEqual(a2.lastTalkPartners, 1)
 
+    def test_agent_talk_limits_each_message_length(self):
+        s = self._create_test_sugarscape()
+        a1 = self._create_agent_at(s, 1, 2, 2)
+        a2 = self._create_agent_at(s, 2, 2, 3)
+        s.configuration["agentTalkMaxLength"] = 250
+        s.llmClient.talk.return_value = [
+            {"speaker": 1, "message": "a" * 251},
+            {"speaker": 2, "message": "あ" * 251},
+        ]
+
+        conversation = a1.talk(a2)
+
+        self.assertEqual(len(conversation["dialogue"][0]["message"]), 250)
+        self.assertEqual(len(conversation["dialogue"][1]["message"]), 250)
+        self.assertEqual(s.llmClient.talk.call_args.args[0]["maxMessageLength"], 250)
+        self.assertEqual(a2.conversations[0]["dialogue"][1]["message"], "あ" * 250)
+
     def test_agent_memory_keeps_recent_states_and_conversations(self):
         s = self._create_test_sugarscape()
         a1 = self._create_agent_at(s, 1, 2, 2)

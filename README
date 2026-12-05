@@ -290,6 +290,10 @@ agentTalkMaxNeighbors: integer
     Maximum number of agents within agentTalkRange an agent can initiate a conversation with in a single timestep.
     Default: 1
 
+agentTalkMaxLength: integer
+    Maximum number of characters in each agent's conversation message.
+    Default: 250
+
 agentTalkRange: integer
     Conversation range measured as a Chebyshev radius on the grid. The default 3 allows communication within a 7x7 area, including diagonals; toroidal environments wrap across edges.
     Default: 3

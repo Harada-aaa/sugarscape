@@ -102,7 +102,11 @@ class OllamaClient:
         prompt = {
             "speaker": speaker_state,
             "listener": listener_state,
-            "instruction": CONVERSATION_POLICY,
+            "instruction": (
+                CONVERSATION_POLICY
+                + f" Keep each individual message to at most "
+                f"{speaker_state.get('maxMessageLength', 250)} characters."
+            ),
         }
         try:
             answer = self._request(prompt)
