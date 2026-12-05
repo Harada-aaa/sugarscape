@@ -14,6 +14,21 @@ TkInter
 Usage:
 python sugarscape.py
 
+Social indicator plots:
+python3 log_result.py
+    Read all JSON logs in logs/ and save PNG charts in assets/.
+    Each chart includes total and component happiness, inequality and wealth,
+    population, health, social connections, and lending indicators.
+    A companion *_analysis.png chart contains the FFT frequency-response
+    analysis of meanHappiness and giniCoefficient.
+python3 log_result.py --input logs/default.json --output assets
+    Plot one selected log file.
+python3 battle_result.py
+    Plot the social indicators of each battle faction separately. Battles
+    must be run with the current battle.py so their logs contain factionStats.
+    A companion *_analysis.png chart contains the faction-level FFT
+    frequency-response analysis.
+
 Makefile Options:
 make clean
     Clean up working files and logs created by the software.
@@ -125,6 +140,142 @@ disease_basic.json:
 JSON Configuration File Options:
 The simulation provides a default set of options in a dictionary in the sugarscape.py file.
 A JSON configuration file can be passed to the simulation, overwriting the default configuration, with the --conf option.
+
+simulationMode: string
+    Select "normal" for the built-in Sugarscape decision process, "llm" for text-based LLM clients, "jev" for Jev/NanoJev structured decision clients, or "hybrid" for the Ollama two-model hybrid. In LLM, Jev, and hybrid modes, one request is made per tribe and the response contains a decision for every living agent in that tribe. If tagging is disabled and an agent has no tribe, that agent uses its own request.
+    LLM-driven agents retain a rolling memory of their last three completed timesteps, including position, resources, movement outcome, and conversations. Movement prompts prioritize survival: agents consume sugarMetabolism sugar and spiceMetabolism spice each timestep, and die if either resource is below zero after consumption or is zero while its metabolism is positive. Prompts ask agents to prioritize a cell's collectible sugar and spice to keep post-metabolism reserves positive, especially for the resource closest to depletion; candidate data includes both resource amounts.
+    Hybrid mode asks nimble-v3 to make simple decisions and passes difficult decisions (many or closely ranked candidates, or an agent near starvation) to qwen3. nimble-v3 is queried through Ollama's decision endpoint (/v1/systemone); qwen3 uses /api/generate with thinking disabled. Conversations use the same split.
+    Default: "normal"
+
+llmBackend: string
+    Select the client used when simulationMode is "llm" or "jev": "vllm", "ollama", "gemini", "jev", "kev", or "nanojev".
+    Hybrid mode always uses ollamaEndpoint and its own hybrid model options; llmBackend is ignored in hybrid mode. See config/hybrid.json for an example.
+    Default: "vllm"
+
+jevEndpoint: string
+    TypeSafe System One API endpoint used when llmBackend is "jev".
+    Default: "https://api.typesafe.ai/v1/systemone"
+
+jevModel: string
+    TypeSafe model used when llmBackend is "jev".
+    Default: "jev-latest"
+
+jevApiKey: string|null
+    Optional TypeSafe API key. If null, the TYPESAFE_API_KEY environment variable is used.
+    Default: null
+
+jevTimeout: integer
+    TypeSafe request timeout in seconds.
+    Default: 10
+
+kevEndpoint: string
+    Kev System One API endpoint used when llmBackend is "kev". Kev's local server defaults to "http://127.0.0.1:8009/v1/systemone".
+    Default: "http://127.0.0.1:8009/v1/systemone"
+
+kevModel: string
+    Kev model used when llmBackend is "kev".
+    Default: "kev-latest"
+
+kevApiKey: string|null
+    Optional Kev API key. If null, the KEV_API_KEY environment variable is used.
+    Default: null
+
+kevTimeout: integer
+    Kev request timeout in seconds.
+    Default: 10
+
+geminiEndpoint: string
+    Google Gemini API base URL used when llmBackend is "gemini".
+    Default: "https://generativelanguage.googleapis.com/v1beta"
+
+geminiModel: string
+    Gemini model name used when llmBackend is "gemini".
+    Default: "gemini-3.6-flash"
+
+geminiApiKey: string|null
+    Optional Gemini API key. If null, the GEMINI_API_KEY environment variable is used.
+    Default: null
+
+geminiTimeout: integer
+    Gemini request timeout in seconds.
+    Default: 30
+
+geminiOptions: object
+    Generation options passed to Gemini's generateContent endpoint, such as "temperature" and "maxOutputTokens".
+    Default: {"temperature": 0.2}
+
+ollamaEndpoint: string
+    Ollama server URL used when llmBackend is "ollama".
+    Default: "http://127.0.0.1:11434"
+
+ollamaModel: string
+    Ollama model name used when llmBackend is "ollama".
+    Default: "llama3.1:8b"
+
+ollamaOptions: object
+    Options passed to Ollama's /api/generate endpoint.
+    Default: {}
+
+ollamaTimeout: integer
+    Ollama request timeout in seconds.
+    Default: 10
+
+hybridNimbleModel: string
+    Ollama model used for simple decisions in hybrid mode.
+    Default: "nimble-v3:9b"
+
+hybridQwenModel: string
+    Ollama model used for difficult decisions and conversations in hybrid mode.
+    Default: "qwen3:8b"
+
+hybridTimeout: integer
+    Request timeout in seconds for the hybrid models.
+    Default: 120
+
+hybridOptions: object
+    Options passed to the hybrid clients. qwen3 receives these as Ollama generation options; nimble-v3 currently uses only "keep_alive".
+    Default: {}
+
+hybridDifficultyCandidateThreshold: integer
+    A movement decision with more than this many candidate cells is sent to qwen3 instead of nimble-v3.
+    Default: 16
+
+hybridDifficultyWealthMargin: float
+    When the two best candidate cells differ in value by no more than this fraction, the decision is sent to qwen3.
+    Default: 0.1
+
+hybridDifficultyScarcityFactor: float
+    When an agent's sugar or spice is at or below this multiple of its metabolism, movement and conversation decisions are sent to qwen3.
+    Default: 2.0
+
+agentDistributionMode: string
+    Select "uniform" to give all agents the same numeric ability values or "distributed" to use the configured ranges.
+    Default: "uniform"
+
+agentTalk: boolean
+    Enable natural language conversations between nearby agents when simulationMode is "llm", "jev", or "hybrid".
+    Default: true when simulationMode is "llm", "jev", or "hybrid", false otherwise
+
+agentTalkMaxNeighbors: integer
+    Maximum number of nearby neighbors an agent can initiate a conversation with in a single timestep.
+    Default: 1
+
+
+vllmEndpoint: string
+    vLLM OpenAI-compatible API base URL used by LLM mode. The client appends "/chat/completions".
+    Default: "http://127.0.0.1:8000/v1"
+
+vllmModel: string
+    vLLM model name used by LLM mode.
+    Default: "meta-llama/Llama-3.1-8B-Instruct"
+
+vllmOptions: object
+    Options passed to vLLM's /v1/chat/completions endpoint for each agent decision. Use "max_tokens" to set the maximum number of generated tokens per decision. Other OpenAI-compatible options such as "temperature" and "top_p" can also be specified.
+    Default: {}
+
+vllmTimeout: integer
+    Request timeout in seconds. If vLLM is unavailable, the built-in decision process is used for that move.
+    Default: 10
 
 agentAggressionFactor: [float, float]
     Set the aggressiveness of an agent.
@@ -329,7 +480,7 @@ agentVisionMode: string
 
 debugMode: [string, ...]
     Set the debug printing mode.
-    Options: "agent", "all", "cell", "disease", "environment", "ethics", "none",  "sugarscape"
+    Options: "agent", "all", "cell", "disease", "environment", "ethics", "none", "sugarscape", "talk"
     Default: "none"
     Note: Some options may cause no output in current impementation.
     Note: Can select multiple debug modes simultaneously.
@@ -578,6 +729,20 @@ logfileFormat: string
     Set the file format for the log file.
     Options: "csv", "json"
     Default: "json"
+
+agentLogfile: path
+    Set the path of the agent log file.
+    Default: null
+
+agentLogfileFormat: string
+    Set the file format for the agent log file.
+    Options: "csv", "json"
+    Default: "json"
+
+resumeFromLog: bool
+    Set whether to automatically resume simulation from existing logfile / agentLogfile.
+    When enabled and existing log files are found, the simulation replays deterministically up to the recorded timestep in normal mode before continuing with the configured simulation mode (e.g. LLM mode) and appends directly to the existing log files.
+    Default: true
 
 neighborhoodMode: string
     Set the type of neighborhood adjacency used by agents and environment cells.

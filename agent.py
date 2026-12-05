@@ -4,6 +4,10 @@ import random
 import re
 import sys
 
+
+MEMORY_LENGTH = 3
+
+
 class Agent:
     def __init__(self, agentID, birthday, cell, configuration):
         self.ID = agentID
@@ -96,6 +100,10 @@ class Agent:
         self.lastTimeToLive = 0
         self.lastTradeTimestep = -1
         self.lastTradePartners = 0
+        self.lastTalkTimestep = -1
+        self.lastTalkPartners = 0
+        self.conversations = []
+        self.memory = []
         self.lastUniversalSpiceIncomeTimestep = 0
         self.lastUniversalSugarIncomeTimestep = 0
         self.lastValidMoves = 0
@@ -155,7 +163,7 @@ class Agent:
         if agentID in self.socialNetwork:
             return
         self.socialNetwork[agentID] = {"agent": agent, "lastSeen": self.lastMovedTimestep, "timesVisited": 1, "timesReproduced": 0,
-                                         "timesTraded": 0, "timesLoaned": 0, "marginalRateOfSubstitution": 0}
+                                         "timesTraded": 0, "timesLoaned": 0, "timesTalked": 0, "marginalRateOfSubstitution": 0}
         
         if self.decisionModel == "temperance":
             # If this is a temperance agent, initialize opinion to neutral (0.5)
@@ -586,6 +594,7 @@ class Agent:
             self.doTrading()
             self.doReproduction()
             self.doLending()
+            self.doTalk()
             # End of timestep actions
             self.doDisease()
             self.doAging()
@@ -596,6 +605,136 @@ class Agent:
             self.updateHappiness()
             self.updateRuntimeStats()
             self.updateValues()
+            self.updateMemory()
+
+    def updateMemory(self):
+        conversations = [
+            {
+                "speaker": conversation["speaker"],
+                "listener": conversation["listener"],
+                "dialogue": conversation["dialogue"],
+            }
+            for conversation in self.conversations
+            if conversation["timestep"] == self.timestep
+        ]
+        memoryEntry = {
+            "timestep": self.timestep,
+            "state": {
+                "x": self.cell.x if self.cell else None,
+                "y": self.cell.y if self.cell else None,
+                "sugar": round(self.sugar, 2),
+                "spice": round(self.spice, 2),
+                "happiness": round(self.happiness, 2),
+            },
+            "action": {
+                "moveOptimal": self.lastMoveOptimal,
+                "moveRank": self.lastMoveRank,
+            },
+            "conversations": conversations,
+        }
+        if self.memory and self.memory[-1]["timestep"] == self.timestep:
+            self.memory[-1] = memoryEntry
+        else:
+            self.memory.append(memoryEntry)
+        self.memory = self.memory[-MEMORY_LENGTH:]
+
+    def getDecisionMemory(self):
+        return self.memory[-MEMORY_LENGTH:]
+
+    def getTalkState(self):
+        return {
+            "id": self.ID,
+            "tribe": self.tribe if self.tribe is not None else "None",
+            "age": self.age,
+            "sugar": round(self.sugar, 2),
+            "spice": round(self.spice, 2),
+            "sugarMetabolism": self.findSugarMetabolism(),
+            "spiceMetabolism": self.findSpiceMetabolism(),
+            "vision": self.vision,
+            "movement": self.movement,
+            "happiness": round(self.happiness, 2),
+            "x": self.cell.x if self.cell else None,
+            "y": self.cell.y if self.cell else None
+        }
+
+    def talk(self, neighbor):
+        if neighbor is None or neighbor == self or not neighbor.isAlive() or not self.isAlive():
+            return None
+        sugarscape = self.cell.environment.sugarscape if self.cell and self.cell.environment else None
+        if sugarscape is None or not hasattr(sugarscape, "llmClient") or sugarscape.llmClient is None:
+            return None
+        if not hasattr(sugarscape.llmClient, "talk"):
+            return None
+
+        speakerState = self.getTalkState()
+        listenerState = neighbor.getTalkState()
+        dialogue = sugarscape.llmClient.talk(speakerState, listenerState)
+        if dialogue is None:
+            return None
+
+        conversation = {
+            "timestep": self.timestep,
+            "speaker": self.ID,
+            "listener": neighbor.ID,
+            "dialogue": dialogue
+        }
+
+        self.conversations.append(conversation)
+        neighbor.conversations.append(conversation)
+        if hasattr(sugarscape, "conversations"):
+            sugarscape.conversations.append(conversation)
+
+        self.lastTalkTimestep = self.timestep
+        self.lastTalkPartners += 1
+        neighbor.lastTalkTimestep = self.timestep
+        neighbor.lastTalkPartners += 1
+
+        if neighbor.ID in self.socialNetwork and "timesTalked" in self.socialNetwork[neighbor.ID]:
+            self.socialNetwork[neighbor.ID]["timesTalked"] += 1
+        if self.ID in neighbor.socialNetwork and "timesTalked" in neighbor.socialNetwork[self.ID]:
+            neighbor.socialNetwork[self.ID]["timesTalked"] += 1
+
+        if "all" in self.debug or "agent" in self.debug or "talk" in self.debug:
+            print(f"Agent {self.ID} talked with Agent {neighbor.ID} at timestep {self.timestep}:")
+            for turn in dialogue:
+                turnSpeaker = turn.get("speaker", "?")
+                turnMessage = turn.get("message", "")
+                print(f"  Agent {turnSpeaker}: \"{turnMessage}\"")
+
+        return conversation
+
+    def doTalk(self):
+        if not self.isAlive() or self.cell is None:
+            return
+        sugarscape = self.cell.environment.sugarscape
+        if sugarscape.configuration.get("simulationMode") not in ["llm", "jev", "hybrid"]:
+            return
+        if sugarscape.configuration.get("agentTalk", True) is False:
+            return
+
+        livingNeighbors = [n for n in self.neighbors if n is not None and n.isAlive()]
+        if not livingNeighbors:
+            return
+
+        pairHistory = getattr(sugarscape, "timestepTalkPairs", None)
+        if pairHistory is not None:
+            availablePartners = [
+                n for n in livingNeighbors
+                if (min(self.ID, n.ID), max(self.ID, n.ID)) not in pairHistory
+            ]
+        else:
+            availablePartners = livingNeighbors[:]
+
+        if not availablePartners:
+            return
+
+        random.shuffle(availablePartners)
+        maxPartners = sugarscape.configuration.get("agentTalkMaxNeighbors", 1)
+        for partner in availablePartners[:maxPartners]:
+            if pairHistory is not None:
+                pairKey = (min(self.ID, partner.ID), max(self.ID, partner.ID))
+                pairHistory.add(pairKey)
+            self.talk(partner)
 
     def doTrading(self):
         # If not a trader, skip trading
@@ -727,7 +866,76 @@ class Agent:
         potentialCells = self.rankCellsInRange()
         greedyBestCell = potentialCells[0]["cell"]
 
-        if self.decisionModelFactor > 0:
+        sugarscape = self.cell.environment.sugarscape
+        if sugarscape.configuration["simulationMode"] in ["llm", "jev", "hybrid"]:
+            factionID = self.tribe if self.tribe != None else f"agent-{self.ID}"
+            factionKey = (self.timestep, str(factionID))
+            selectedCandidate = None
+            if hasattr(sugarscape, "decideFactionMoves"):
+                if factionKey not in sugarscape.llmFactionDecisions:
+                    # Group decision: the information of the n agents of this
+                    # faction is collected and one LLM call judges and returns
+                    # the destination cell of every member at once.
+                    sugarscape.decideFactionMoves(self.timestep)
+                decision = sugarscape.llmFactionDecisions.get(factionKey, {})
+                selectedCandidate = decision.get(str(self.ID))
+                if selectedCandidate is not None:
+                    # Execute the judged candidate against the exact cell list
+                    # that was presented to the LLM for this agent
+                    candidateCells = sugarscape.llmFactionCandidateCells.get(factionKey, {}).get(str(self.ID))
+                    if candidateCells is not None and 0 <= selectedCandidate < len(candidateCells):
+                        bestCell = candidateCells[selectedCandidate]
+            elif factionKey not in sugarscape.llmFactionDecisions:
+                factionStates = {}
+                for factionAgent in sugarscape.agents:
+                    if not factionAgent.isAlive():
+                        continue
+                    currentFactionID = factionAgent.tribe if factionAgent.tribe != None else f"agent-{factionAgent.ID}"
+                    currentFactionKey = (self.timestep, str(currentFactionID))
+                    if currentFactionKey in factionStates:
+                        continue
+                    factionAgents = [agent for agent in sugarscape.agents
+                                     if agent.isAlive() and (agent.tribe == factionAgent.tribe if factionAgent.tribe != None else agent == factionAgent)]
+                    factionState = []
+                    for currentFactionAgent in factionAgents:
+                        agentCandidates = currentFactionAgent.rankCellsInRange()
+                        factionState.append({
+                            "agent": {
+                                "id": currentFactionAgent.ID,
+                                "tribe": currentFactionAgent.tribe if currentFactionAgent.tribe is not None else "None",
+                                "age": currentFactionAgent.age,
+                                "sugar": round(currentFactionAgent.sugar, 2),
+                                "spice": round(currentFactionAgent.spice, 2),
+                                "sugarMetabolism": currentFactionAgent.findSugarMetabolism(),
+                                "spiceMetabolism": currentFactionAgent.findSpiceMetabolism(),
+                                "happiness": round(currentFactionAgent.happiness, 2),
+                                "memory": currentFactionAgent.getDecisionMemory()
+                            },
+                            "candidates": [{"candidate": index, "x": record["cell"].x, "y": record["cell"].y,
+                                            "sugar": round(record["cell"].sugar, 2),
+                                            "spice": round(record["cell"].spice, 2),
+                                            "wealth": round(record["wealth"], 2), "distance": record["range"]}
+                                           for index, record in enumerate(agentCandidates)]
+                        })
+                    factionStates[currentFactionKey] = factionState
+
+                if hasattr(sugarscape.llmClient, "choose_cells_parallel"):
+                    factionKeys = list(factionStates)
+                    decisions = sugarscape.llmClient.choose_cells_parallel([factionStates[key] for key in factionKeys])
+                    for key, decision in zip(factionKeys, decisions):
+                        sugarscape.llmFactionDecisions[key] = decision
+                else:
+                    for key, factionState in factionStates.items():
+                        sugarscape.llmFactionDecisions[key] = sugarscape.llmClient.choose_cells(factionState)
+                selectedCandidate = sugarscape.llmFactionDecisions[factionKey].get(str(self.ID))
+                if selectedCandidate is not None and 0 <= selectedCandidate < len(potentialCells):
+                    bestCell = potentialCells[selectedCandidate]["cell"]
+            else:
+                selectedCandidate = sugarscape.llmFactionDecisions[factionKey].get(str(self.ID))
+                if selectedCandidate is not None and 0 <= selectedCandidate < len(potentialCells):
+                    bestCell = potentialCells[selectedCandidate]["cell"]
+
+        if bestCell is None and self.decisionModelFactor > 0:
             bestCell = self.findBestEthicalCell(potentialCells[:], greedyBestCell)
         if bestCell == None:
             bestCell = greedyBestCell
