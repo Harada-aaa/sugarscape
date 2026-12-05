@@ -137,6 +137,9 @@ lending_basic.json:
 disease_basic.json:
     Agent sugar and spice collection with disease and constant sugar and spice growback (pgs. 141-147).
 
+energy_deprivation.json:
+    Agent survival with the energy subsystem enabled and a starting energy of 20, demonstrating energy death, action costs, collectible energy sources, and sharing and attacking.
+
 JSON Configuration File Options:
 The simulation provides a default set of options in a dictionary in the sugarscape.py file.
 A JSON configuration file can be passed to the simulation, overwriting the default configuration, with the --conf option.
@@ -247,6 +250,33 @@ hybridDifficultyWealthMargin: float
 hybridDifficultyScarcityFactor: float
     When an agent's sugar or spice is at or below this multiple of its metabolism, movement and conversation decisions are sent to qwen3.
     Default: 2.0
+
+energyEnabled: bool
+    Enable the energy subsystem. When disabled, agents do not spend or collect energy and cannot die from energy loss.
+    When enabled, each agent holds an energy reserve, dies when energy reaches 0, and can use energy-source cells.
+    Moving costs agentEnergyMovementCost, staying costs agentEnergyStayCost, sending a message costs agentEnergyMessageCost, and reproducing costs agentEnergyReproductionCost. Entering an energy-source cell collects its stored energy and removes the source until it regenerates.
+    Agents may act on visible agents with "Share: <id>-<amount>" to transfer energy or "Attack: <id>" to remove the target and steal its energy.
+    Default: false
+
+agentEnergyMessageCost: float
+    Set the energy spent by each speaker when agents exchange a message.
+    Default: 1
+
+agentEnergyMovementCost: float
+    Set the energy spent by an agent when it moves to a different cell.
+    Default: 2
+
+agentEnergyPopulationLimit: int
+    Set the maximum living population that can be reached through energy-enabled reproduction.
+    Default: 60
+
+agentEnergyReproductionCost: float
+    Set the energy spent by an agent when it reproduces.
+    Default: 150
+
+agentEnergyStayCost: float
+    Set the energy spent by an agent when it remains in its current cell.
+    Default: 1
 
 agentDistributionMode: string
     Select "uniform" to give all agents the same numeric ability values or "distributed" to use the configured ranges.
@@ -435,6 +465,10 @@ agentSpiceMetabolism: [float, float]
     Set agent metabolism for spice per timestep.
     Default: [0, 0]
 
+agentStartingEnergy: [float, float]
+    Set the range of agent starting energy reserves. Energy is only active when energyEnabled is true.
+    Default: [20, 343]
+
 agentStartingSpice: [float, float]
     Set agent starting spice hold.
     Default: [0, 0]
@@ -579,6 +613,16 @@ environmentAgeistRelativeRange: int
     Note: Use -1 to disable.
     Default: -1
 
+environmentEnergyPeaks: [[int, int, int], ...]
+    Set the coordinates and maximum energy for energy-source peaks in the environment.
+    Energy-source cells display an E prefix, grant their stored energy when an agent enters them, and regenerate over time.
+    Default: [[35, 15, 50], [15, 35, 50]]
+
+environmentEnergyRegrowRate: int
+    Set the amount of energy regrown at each energy-source cell per timestep.
+    Each cell can only grow up to its maximum energy value.
+    Default: 1
+
 environmentInGroupRaces: [int, ...]
     Set which races are treated as in-group and do not experience racism from other agents.
     Note: Including all races neutralizes racism.
@@ -587,6 +631,11 @@ environmentInGroupRaces: [int, ...]
 environmentMaxCombatLoot: float
     Set the maximum reward agents receive from winning combat.
     Default: 0
+
+environmentMaxEnergy: int
+    Set the maximum amount of energy at any energy-source cell in the environment.
+    This amount will only be present at energy peaks.
+    Default: 50
 
 environmentMaxRaces: int
     Set the maximum number of races in the starting population.

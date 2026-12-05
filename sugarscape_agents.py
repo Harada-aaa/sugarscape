@@ -57,6 +57,9 @@ class SugarscapeAgentMethods:
                 elif resource == "sugar" and cellMaxCapacity > self.environment.findCell(i, j).maxSugar:
                     self.environment.findCell(i, j).maxSugar = cellMaxCapacity
                     self.environment.findCell(i, j).sugar = cellMaxCapacity
+                elif resource == "energy" and cellMaxCapacity > self.environment.findCell(i, j).maxEnergy:
+                    self.environment.findCell(i, j).maxEnergy = cellMaxCapacity
+                    self.environment.findCell(i, j).energy = cellMaxCapacity
 
     def configureAgents(self, numAgents, editCell=None):
         if self.environment == None:
@@ -257,6 +260,15 @@ class SugarscapeAgentMethods:
             radius = math.ceil(math.sqrt(spiceRadiusScale * (height + width)))
             for peak in spicePeaks:
                 self.addResourcePeak(peak[0], peak[1], radius, peak[2], "spice")
+
+            energyPeaks = self.configuration.get("environmentEnergyPeaks", [])
+            if self.configuration.get("energyEnabled", False) == False:
+                energyPeaks = []
+            if energyPeaks:
+                energyRadiusScale = 2
+                radius = math.ceil(math.sqrt(energyRadiusScale * (height + width)))
+                for peak in energyPeaks:
+                    self.addResourcePeak(peak[0], peak[1], radius, peak[2], "energy")
         else:
             environmentFile = open(environmentFile)
             loadEnvironment = json.loads(environmentFile.read())
@@ -271,7 +283,10 @@ class SugarscapeAgentMethods:
                 for j in range(height):
                     loadSpice = loadEnvironment[i][j]["spice"]
                     loadSugar = loadEnvironment[i][j]["sugar"]
+                    loadEnergy = loadEnvironment[i][j].get("energy", 0)
                     newCell = cell.Cell(i, j, self.environment, loadSpice, loadSugar)
+                    newCell.energy = loadEnergy
+                    newCell.maxEnergy = loadEnergy
                     self.environment.setCell(newCell, i, j)
         self.environment.findCellNeighbors()
         self.environment.findCellRanges()

@@ -80,8 +80,10 @@ class Sugarscape(SugarscapeAgentMethods, SugarscapeSimulationMethods, Sugarscape
         self.nextAgentID = 0
         self.nextDiseaseID = 0
         environmentConfiguration = {"equator": configuration["environmentEquator"],
+                                    "globalMaxEnergy": configuration.get("environmentMaxEnergy", 0),
                                     "globalMaxSpice": configuration["environmentMaxSpice"],
                                     "globalMaxSugar": configuration["environmentMaxSugar"],
+                                    "energyRegrowRate": configuration.get("environmentEnergyRegrowRate", 0),
                                     "ageistAbsoluteRanges": configuration["environmentAgeistAbsoluteRanges"],
                                     "ageistRelativeRange": configuration["environmentAgeistRelativeRange"],
                                     "inGroupRaces": configuration["environmentInGroupRaces"],
@@ -194,7 +196,8 @@ class Sugarscape(SugarscapeAgentMethods, SugarscapeSimulationMethods, Sugarscape
                              "sickAgents": 0, "carryingCapacity": 0, "meanDeathsPercentage": 0, "sickAgentsPercentage": 0, "meanSelfishness": 0,
                              "diseaseEffectiveReproductionRate": 0, "diseaseIncidence": 0, "diseasePrevalence": 0, "agentLastMoveOptimalityPercentage": 0, "meanNeighbors": 0,
                              "meanMoveRank": 0, "meanMoveDifferenceFromOptimal": 0, "meanValidMoves": 0, "totalHappiness": 0, "loanVolume": 0,
-                             "meanAgeismFactor": 0, "meanRacismFactor": 0, "meanSexismFactor": 0, "moveSpace": 0
+                             "meanAgeismFactor": 0, "meanRacismFactor": 0, "meanSexismFactor": 0, "moveSpace": 0,
+                             "meanEnergy": 0, "agentEnergyDeaths": 0, "energyCollected": 0, "energyShared": 0, "energyStolen": 0
                              }
         self.graphStats = {"ageBins": [], "sugarBins": [], "spiceBins": [], "lorenzCurvePoints": [], "meanTribeTags": [],
                            "maxSugar": 0, "maxSpice": 0, "maxWealth": 0}
@@ -231,6 +234,16 @@ class Sugarscape(SugarscapeAgentMethods, SugarscapeSimulationMethods, Sugarscape
 def verifyConfiguration(configuration):
     configuration.setdefault("simulationMode", "normal")
     configuration.setdefault("agentDistributionMode", "uniform")
+    configuration.setdefault("energyEnabled", False)
+    configuration.setdefault("agentStartingEnergy", [20, 343])
+    configuration.setdefault("agentEnergyMovementCost", 2)
+    configuration.setdefault("agentEnergyStayCost", 1)
+    configuration.setdefault("agentEnergyMessageCost", 1)
+    configuration.setdefault("agentEnergyReproductionCost", 150)
+    configuration.setdefault("agentEnergyPopulationLimit", 60)
+    configuration.setdefault("environmentMaxEnergy", 50)
+    configuration.setdefault("environmentEnergyRegrowRate", 1)
+    configuration.setdefault("environmentEnergyPeaks", [[35, 15, 50], [15, 35, 50]])
     if "llmBackend" not in configuration:
         if configuration["simulationMode"] == "jev":
             configuration["llmBackend"] = "jev"

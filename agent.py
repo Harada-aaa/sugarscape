@@ -7,6 +7,55 @@ import sys
 
 MEMORY_LENGTH = 10
 
+# Fixed energy costs and rewards. They can be overridden with configuration
+# options, but these values are the defaults described by the energy model.
+MOVE_ENERGY_COST = 2
+STAY_ENERGY_COST = 1
+MESSAGE_ENERGY_COST = 1
+REPRODUCTION_ENERGY_COST = 150
+ENERGY_POPULATION_LIMIT = 60
+
+SHARE_ACTION_PATTERN = re.compile(r"^\s*share\s*:\s*(\d+)\s*-\s*(\d+)\s*$", re.IGNORECASE)
+ATTACK_ACTION_PATTERN = re.compile(r"^\s*attack\s*:\s*(\d+)\s*$", re.IGNORECASE)
+MOVE_ACTION_PATTERN = re.compile(r"^\s*move\s*:\s*(-?\d+)\s*-\s*(-?\d+)\s*$", re.IGNORECASE)
+STAY_ACTION_PATTERN = re.compile(r"^\s*stay\s*$", re.IGNORECASE)
+REPRODUCE_ACTION_PATTERN = re.compile(r"^\s*reproduce\s*$", re.IGNORECASE)
+MESSAGE_ACTION_PATTERN = re.compile(r"^\s*(?:message|talk)\s*:\s*(\d+)(?:\s*-\s*(.*))?$", re.IGNORECASE)
+
+
+def parseEnergyAction(action):
+    """Parse a textual energy action into a structured dictionary.
+
+    Supported forms:
+        Share: <id>-<amount>
+        Attack: <id>
+        Move: <x>-<y>
+        Stay
+        Reproduce
+        Message: <id>-<text>
+    """
+    if isinstance(action, dict):
+        return action
+    if not isinstance(action, str):
+        return None
+    share = SHARE_ACTION_PATTERN.match(action)
+    if share is not None:
+        return {"action": "share", "target": int(share.group(1)), "amount": int(share.group(2))}
+    attack = ATTACK_ACTION_PATTERN.match(action)
+    if attack is not None:
+        return {"action": "attack", "target": int(attack.group(1))}
+    move = MOVE_ACTION_PATTERN.match(action)
+    if move is not None:
+        return {"action": "move", "x": int(move.group(1)), "y": int(move.group(2))}
+    if STAY_ACTION_PATTERN.match(action) is not None:
+        return {"action": "stay"}
+    if REPRODUCE_ACTION_PATTERN.match(action) is not None:
+        return {"action": "reproduce"}
+    message = MESSAGE_ACTION_PATTERN.match(action)
+    if message is not None:
+        return {"action": "message", "target": int(message.group(1)), "text": message.group(2) or ""}
+    return None
+
 
 class Agent:
     def __init__(self, agentID, birthday, cell, configuration):
@@ -51,6 +100,14 @@ class Agent:
         self.sex = configuration["sex"]
         self.spice = configuration["spice"]
         self.spiceMetabolism = configuration["spiceMetabolism"]
+        self.startingEnergy = configuration.get("startingEnergy", configuration.get("energy"))
+        if self.startingEnergy is None:
+            startingEnergy = cell.environment.sugarscape.configuration.get("agentStartingEnergy", [0])
+            self.startingEnergy = startingEnergy[0] if len(startingEnergy) > 0 else 0
+        self.energy = configuration.get("energy", self.startingEnergy)
+        self.energyEnabled = configuration.get("energyEnabled")
+        if self.energyEnabled is None:
+            self.energyEnabled = cell.environment.sugarscape.configuration.get("energyEnabled", False)
         self.startingImmuneSystem = configuration["immuneSystem"]
         self.startingSpice = configuration["spice"]
         self.startingSugar = configuration["sugar"]
@@ -85,6 +142,11 @@ class Agent:
         self.healthHappiness = 0
         self.lastCombatTimestep = -1
         self.lastDiseasesSpread = 0
+        self.lastEnergy = self.energy
+        self.lastEnergyAction = None
+        self.lastEnergyGained = 0
+        self.lastEnergyShared = 0
+        self.lastEnergyStolen = 0
         self.lastLendedTimestep = -1
         self.lastLoans = 0
         self.lastMates = 0
@@ -151,6 +213,7 @@ class Agent:
         self.runtimeStats = {"timestep": self.born, "ID": self.ID, "age": self.age, "wealth": round(self.sugar + self.spice, 2),
                              "sugar": round(self.sugar, 2), "spice": round(self.spice, 2), "sugarGained": 0,
                              "spiceGained": 0, "wealthGained": 0, "movement": self.findMovement(), "timeToLive": 0,
+                             "energy": round(self.energy, 2), "energyGained": 0, "energyShared": 0, "energyStolen": 0,
                              "depression": self.depressed, "compositeHappiness": 0, "preyKilled": False,
                              "preyWealth": 0, "tradePartners": 0, "diseasesSpread": 0, "mates": 0,
                              "neighbors": 0, "validMoves": 0, "moveRank": 0, "lendingPartners": 0,
@@ -266,6 +329,187 @@ class Agent:
         self.cell.resetSugar()
         self.cell.resetSpice()
 
+    def collectEnergyAtCell(self):
+        """Collect the energy source occupying the agent's current cell."""
+        if self.energyEnabled == False or self.cell is None or self.isAlive() == False:
+            return 0
+        if self.cell.energy <= 0:
+            return 0
+        energyCollected = self.cell.energy
+        self.energy += energyCollected
+        self.lastEnergyGained += energyCollected
+        self.cell.resetEnergy()
+        return energyCollected
+
+    def findEnergyOption(self, option, default):
+        """Return an energy configuration option with a fixed default."""
+        sugarscape = self.cell.environment.sugarscape if self.cell is not None else None
+        if sugarscape is None:
+            return default
+        return sugarscape.configuration.get(option, default)
+
+    def findMoveEnergyCost(self):
+        return self.findEnergyOption("agentEnergyMovementCost", MOVE_ENERGY_COST)
+
+    def findStayEnergyCost(self):
+        return self.findEnergyOption("agentEnergyStayCost", STAY_ENERGY_COST)
+
+    def findMessageEnergyCost(self):
+        return self.findEnergyOption("agentEnergyMessageCost", MESSAGE_ENERGY_COST)
+
+    def findReproductionEnergyCost(self):
+        return self.findEnergyOption("agentEnergyReproductionCost", REPRODUCTION_ENERGY_COST)
+
+    def findEnergyPopulationLimit(self):
+        return self.findEnergyOption("agentEnergyPopulationLimit", ENERGY_POPULATION_LIMIT)
+
+    def findAgentsInVision(self):
+        """Return living agents other than this agent within its vision range."""
+        agents = {}
+        if self.cell is None:
+            return agents
+        self.findCellsInRange()
+        for cell in self.cellsInRange:
+            neighbor = cell.agent
+            if neighbor is not None and neighbor != self and neighbor.isAlive():
+                agents[neighbor.ID] = neighbor
+        return agents
+
+    def findAgentByID(self, agentID):
+        try:
+            agentID = int(agentID)
+        except (TypeError, ValueError):
+            return None
+        sugarscape = self.cell.environment.sugarscape if self.cell is not None else None
+        if sugarscape is not None:
+            for candidate in sugarscape.agents:
+                if candidate.ID == agentID:
+                    return candidate
+        return self.findAgentsInVision().get(agentID)
+
+    def gainEnergy(self, amount):
+        if self.energyEnabled == False or self.isAlive() == False:
+            return False
+        self.energy += amount
+        return True
+
+    def spendEnergy(self, amount, cause="energy"):
+        """Spend energy and apply the zero-energy death rule."""
+        if self.energyEnabled == False:
+            return True
+        if amount <= 0:
+            return self.isAlive()
+        self.energy -= amount
+        if self.energy <= 0:
+            self.doDeath("energy")
+            return False
+        return True
+
+    def shareEnergy(self, target, amount):
+        """Give an integer amount of energy to another visible agent."""
+        if self.energyEnabled == False or self.isAlive() == False or target is None:
+            return 0
+        if not isinstance(target, Agent) and not hasattr(target, "energy"):
+            return 0
+        if target == self or target.isAlive() == False:
+            return 0
+        try:
+            amount = int(amount)
+        except (TypeError, ValueError):
+            return 0
+        if amount <= 0:
+            return 0
+        if target.ID not in self.findAgentsInVision():
+            return 0
+        amount = min(amount, max(0, int(self.energy)))
+        if amount <= 0:
+            return 0
+        self.energy -= amount
+        target.energy += amount
+        self.lastEnergyShared += amount
+        self.lastEnergyAction = f"Share: {target.ID}-{amount}"
+        if self.energy <= 0:
+            self.doDeath("energy")
+        return amount
+
+    def attackEnergy(self, target):
+        """Attack a visible agent, remove it from the world, and steal its energy."""
+        if self.energyEnabled == False or self.isAlive() == False or target is None:
+            return False
+        if target == self or target.isAlive() == False:
+            return False
+        if target.ID not in self.findAgentsInVision():
+            return False
+        energyStolen = max(0, target.energy)
+        target.energy = 0
+        self.energy += energyStolen
+        self.lastEnergyStolen += energyStolen
+        self.lastEnergyAction = f"Attack: {target.ID}"
+        self.lastCombatTimestep = self.timestep
+        self.lastPreyWealth = target.sugar + target.spice
+        sugarscape = self.cell.environment.sugarscape
+        targetInExperimentalGroup = sugarscape.experimentalGroup is not None and target.isInGroup(sugarscape.experimentalGroup)
+        targetInControlGroup = sugarscape.experimentalGroup is not None and target.isInGroup(sugarscape.experimentalGroup, True)
+        target.doDeath("combat")
+        if targetInExperimentalGroup:
+            self.combatWithExperimentalGroup += 1
+        elif targetInControlGroup:
+            self.combatWithControlGroup += 1
+        return True
+
+    def doEnergyAction(self, action):
+        """Execute a parsed or textual energy action.
+
+        Textual forms are ``Share: <id>-<amount>`` and ``Attack: <id>``.
+        ``Stay``, ``Move: <x>-<y>``, ``Reproduce`` and ``Message: <id>-<text>``
+        are also accepted so that a complete action can be driven from one
+        decision string.
+        """
+        if self.isAlive() == False:
+            return False
+        parsedAction = parseEnergyAction(action)
+        if parsedAction is None:
+            return False
+        actionType = parsedAction.get("action")
+        if actionType == "share":
+            target = self.findAgentByID(parsedAction.get("target"))
+            return self.shareEnergy(target, parsedAction.get("amount", 0)) > 0
+        if actionType == "attack":
+            target = self.findAgentByID(parsedAction.get("target"))
+            return self.attackEnergy(target)
+        if actionType == "stay":
+            return self.spendEnergy(self.findStayEnergyCost(), "stay")
+        if actionType == "reproduce":
+            self.doReproduction()
+            return self.isAlive()
+        if actionType == "message":
+            return self.spendEnergy(self.findMessageEnergyCost(), "message")
+        if actionType == "move":
+            if self.cell is None:
+                return False
+            environment = self.cell.environment
+            x = parsedAction.get("x")
+            y = parsedAction.get("y")
+            if not isinstance(x, int) or not isinstance(y, int):
+                return False
+            if environment.wraparound:
+                x %= environment.width
+                y %= environment.height
+            elif x < 0 or x >= environment.width or y < 0 or y >= environment.height:
+                return False
+            destination = environment.findCell(x, y)
+            if destination.agent is not None and destination.agent != self:
+                return False
+            isStay = destination == self.cell
+            cost = self.findStayEnergyCost() if isStay else self.findMoveEnergyCost()
+            if self.spendEnergy(cost, "stay" if isStay else "move") == False:
+                return False
+            if isStay == False:
+                self.gotoCell(destination)
+            self.collectEnergyAtCell()
+            return True
+        return False
+
     def defaultOnLoan(self, loan):
         for creditor in self.socialNetwork["creditors"]:
             continue
@@ -293,6 +537,12 @@ class Agent:
             self.lastPreyWealth = sugarLoot + spiceLoot
             prey.sugar -= sugarLoot
             prey.spice -= spiceLoot
+            if self.energyEnabled and getattr(prey, "energyEnabled", False):
+                energyLoot = max(0, prey.energy)
+                self.energy += energyLoot
+                self.lastEnergyStolen += energyLoot
+                self.lastEnergyAction = f"Attack: {prey.ID}"
+                prey.energy = 0
             prey.doDeath("combat")
             sugarscape = self.cell.environment.sugarscape
             if sugarscape.experimentalGroup != None and prey.isInGroup(sugarscape.experimentalGroup):
@@ -509,6 +759,14 @@ class Agent:
         # Agent marked for removal or not interested in reproduction should not reproduce
         if self.isAlive() == False or self.isFertile() == False:
             return
+        sugarscape = self.cell.environment.sugarscape
+        if self.energyEnabled:
+            populationLimit = self.findEnergyPopulationLimit()
+            livingPopulation = sum(1 for agent in sugarscape.agents if agent.isAlive())
+            if livingPopulation >= populationLimit:
+                return
+            if self.energy < self.findReproductionEnergyCost():
+                return
         neighborCells = list(self.cell.neighbors.values())
         random.shuffle(neighborCells)
         emptyCells = self.findEmptyNeighborCells()
@@ -526,6 +784,15 @@ class Agent:
                     # If no adjacent empty cell is found, skip reproduction with this neighbor
                     if emptyCell.agent != None:
                         continue
+                    if self.energyEnabled:
+                        livingPopulation = sum(1 for agent in sugarscape.agents if agent.isAlive())
+                        reproductionCost = self.findReproductionEnergyCost()
+                        if livingPopulation >= self.findEnergyPopulationLimit() or self.energy < reproductionCost:
+                            break
+                        self.energy -= reproductionCost
+                        if self.energy <= 0:
+                            self.doDeath("energy")
+                            break
                     if neighbor not in self.socialNetwork["mates"]:
                         self.socialNetwork["mates"].append(neighbor)
                     childEndowment = self.findChildEndowment(neighbor)
@@ -573,17 +840,28 @@ class Agent:
                 neighbor.flipTag(position, self.tags[position])
                 neighbor.tribe = neighbor.findTribe()
 
-    def doTimestep(self, timestep, predeterminedMove=None):
+    def doTimestep(self, timestep, predeterminedMove=None, predeterminedAction=None):
         self.timestep = timestep
         # Prevent dead or already moved agent from moving
         if self.isAlive() == True and self.lastMovedTimestep != self.timestep:
             # Bookkeeping before performing actions
             self.lastSugar = self.sugar
             self.lastSpice = self.spice
+            self.lastEnergy = self.energy
+            self.lastEnergyAction = None
+            self.lastEnergyGained = 0
+            self.lastEnergyShared = 0
+            self.lastEnergyStolen = 0
             # Beginning of timestep actions
-            self.moveToBestCell(predeterminedMove)
+            if predeterminedAction is not None:
+                self.doEnergyAction(predeterminedAction)
+            else:
+                self.moveToBestCell(predeterminedMove)
+            if self.alive == False:
+                return
             self.updateNeighbors()
             # Middle of timestep actions
+            self.collectEnergyAtCell()
             self.collectResourcesAtCell()
             self.doUniversalIncome()
             self.doMetabolism()
@@ -595,6 +873,8 @@ class Agent:
             self.doReproduction()
             self.doLending()
             self.doTalk()
+            if self.alive == False:
+                return
             # End of timestep actions
             self.doDisease()
             self.doAging()
@@ -624,11 +904,13 @@ class Agent:
                 "y": self.cell.y if self.cell else None,
                 "sugar": round(self.sugar, 2),
                 "spice": round(self.spice, 2),
+                "energy": round(self.energy, 2),
                 "happiness": round(self.happiness, 2),
             },
             "action": {
                 "moveOptimal": self.lastMoveOptimal,
                 "moveRank": self.lastMoveRank,
+                "energy": self.lastEnergyAction,
             },
             "conversations": conversations,
         }
@@ -648,6 +930,7 @@ class Agent:
             "age": self.age,
             "sugar": round(self.sugar, 2),
             "spice": round(self.spice, 2),
+            "energy": round(self.energy, 2),
             "sugarMetabolism": self.findSugarMetabolism(),
             "spiceMetabolism": self.findSpiceMetabolism(),
             "vision": self.vision,
@@ -684,6 +967,27 @@ class Agent:
         neighbor.conversations.append(conversation)
         if hasattr(sugarscape, "conversations"):
             sugarscape.conversations.append(conversation)
+
+        if self.energyEnabled:
+            messageCost = self.findMessageEnergyCost()
+            chargedAgents = {}
+            for turn in dialogue:
+                if not isinstance(turn, dict):
+                    continue
+                turnSpeakerID = turn.get("speaker")
+                turnAgent = self if str(turnSpeakerID) == str(self.ID) else neighbor
+                if str(turnSpeakerID) not in (str(self.ID), str(neighbor.ID)):
+                    continue
+                if turnAgent.ID in chargedAgents:
+                    continue
+                turnAgent.energy -= messageCost
+                chargedAgents[turnAgent.ID] = turnAgent
+            if len(chargedAgents) == 0:
+                self.energy -= messageCost
+                chargedAgents[self.ID] = self
+            for chargedAgent in chargedAgents.values():
+                if chargedAgent.energy <= 0:
+                    chargedAgent.doDeath("energy")
 
         self.lastTalkTimestep = self.timestep
         self.lastTalkPartners += 1
@@ -926,6 +1230,7 @@ class Agent:
                                 "age": currentFactionAgent.age,
                                 "sugar": round(currentFactionAgent.sugar, 2),
                                 "spice": round(currentFactionAgent.spice, 2),
+                                "energy": round(currentFactionAgent.energy, 2),
                                 "sugarMetabolism": currentFactionAgent.findSugarMetabolism(),
                                 "spiceMetabolism": currentFactionAgent.findSpiceMetabolism(),
                                 "happiness": round(currentFactionAgent.happiness, 2),
@@ -934,6 +1239,7 @@ class Agent:
                             "candidates": [{"candidate": index, "x": record["cell"].x, "y": record["cell"].y,
                                             "sugar": round(record["cell"].sugar, 2),
                                             "spice": round(record["cell"].spice, 2),
+                                            "energy": round(record["cell"].energy, 2),
                                             "wealth": round(record["wealth"], 2), "distance": record["range"]}
                                            for index, record in enumerate(agentCandidates)]
                         })
@@ -1083,6 +1389,8 @@ class Agent:
         childStartingSpice = (self.startingSpice / (self.fertilityFactor * 2)) + (mate.startingSpice / (mate.fertilityFactor * 2))
         childEndowment["sugar"] = childStartingSugar
         childEndowment["spice"] = childStartingSpice
+        # Children begin with the average of their parents' initial energy reserves.
+        childEndowment["startingEnergy"] = (self.startingEnergy + mate.startingEnergy) / 2
 
         hashed = hashlib.md5("tags".encode())
         hashNum = int(hashed.hexdigest(), 16)
@@ -1449,7 +1757,9 @@ class Agent:
     def isAlive(self):
         if self.spice < 0 or self.sugar < 0:
             self.alive = False
-        return self.alive and self.spice >= 0 and self.sugar >= 0
+        if self.energyEnabled and self.energy <= 0:
+            self.alive = False
+        return self.alive and self.spice >= 0 and self.sugar >= 0 and (self.energyEnabled == False or self.energy > 0)
 
     def isBorrower(self):
         if self.age >= self.fertilityAge and self.age < self.infertilityAge and self.isFertile() == False:
@@ -1548,8 +1858,18 @@ class Agent:
 
     def moveToBestCell(self, predeterminedMove=None):
         bestCell = self.findBestCell(predeterminedMove)
+        if bestCell is None:
+            return
+        isStay = bestCell == self.cell
         if "all" in self.debug or "agent" in self.debug:
-            print(f"Agent {self.ID} moving to ({bestCell.x},{bestCell.y})")
+            action = "staying at" if isStay else "moving to"
+            print(f"Agent {self.ID} {action} ({bestCell.x},{bestCell.y})")
+        if self.energyEnabled:
+            energyCost = self.findStayEnergyCost() if isStay else self.findMoveEnergyCost()
+            if self.spendEnergy(energyCost, "stay" if isStay else "move") == False:
+                return
+        if isStay:
+            return
         if self.findAggression() > 0:
             self.doCombat(bestCell)
         else:
@@ -1626,9 +1946,12 @@ class Agent:
         self.findNeighborhood()
 
         if len(self.cellsInRange) == 0:
-            return [{"cell": self.cell, "wealth": 0, "range": 0}]
+            return [{"cell": self.cell, "wealth": 0, "range": 0, "energy": self.cell.energy}]
         cellsInRange = list(self.cellsInRange.items())
         random.shuffle(cellsInRange)
+        if self.energyEnabled:
+            # Staying is always an option in the energy model.
+            cellsInRange.insert(0, (self.cell, 0))
 
         retaliators = self.findRetaliatorsInVision()
         combatMaxLoot = self.cell.environment.maxCombatLoot
@@ -1642,7 +1965,10 @@ class Agent:
         for cell, travelDistance in cellsInRange:
             # Avoid attacking agents ineligible to attack
             prey = cell.agent
-            if cell.isOccupied() and self.isNeighborValidPrey(prey) == False:
+            if cell == self.cell:
+                # The agent's own cell is a valid stay option, not prey.
+                prey = None
+            elif cell.isOccupied() and self.isNeighborValidPrey(prey) == False:
                 continue
             preyTribe = prey.tribe if prey != None else "empty"
             preySugar = prey.sugar if prey != None else 0
@@ -1651,6 +1977,9 @@ class Agent:
             welfarePreySugar = aggression * min(combatMaxLoot, preySugar)
             welfarePreySpice = aggression * min(combatMaxLoot, preySpice)
             welfare = self.findValueOfCell(cell, welfarePreySugar, welfarePreySpice)
+            # Energy sources are valuable in their own right.
+            if self.energyEnabled:
+                welfare += cell.energy
 
             # Avoid attacking agents protected via retaliation
             if prey != None and retaliators[preyTribe] > self.sugar + self.spice + welfare:
@@ -1662,11 +1991,11 @@ class Agent:
                 bestWealth = welfare
                 bestRange = travelDistance
 
-            cellRecord = {"cell": cell, "wealth": welfare, "range": travelDistance}
+            cellRecord = {"cell": cell, "wealth": welfare, "range": travelDistance, "energy": cell.energy}
             potentialCells.append(cellRecord)
 
         if len(potentialCells) == 0:
-            potentialCells.append({"cell": self.cell, "wealth": 0, "range": 0})
+            potentialCells.append({"cell": self.cell, "wealth": 0, "range": 0, "energy": self.cell.energy})
 
         rankedCells = self.sortCellsByWealth(potentialCells)
         self.updateMovementStats(rankedCells)
@@ -1816,6 +2145,7 @@ class Agent:
         spiceGained = self.spice - self.lastSpice
         sugarGained = self.sugar - self.lastSugar
         wealthGained = spiceGained + sugarGained
+        energyGained = self.energy - self.lastEnergy
 
         controlNeighbors = 0
         experimentalNeighbors = 0
@@ -1840,6 +2170,8 @@ class Agent:
         self.runtimeStats = {"timestep": self.timestep, "ID": self.ID, "age": self.age, "wealth": round(self.sugar + self.spice, 2),
                              "sugar": round(self.sugar, 2), "spice": round(self.spice, 2), "sugarGained": round(sugarGained, 2),
                              "spiceGained": round(spiceGained, 2), "wealthGained": round(wealthGained, 2), "movement": self.findMovement(), "timeToLive": round(self.timeToLive, 1),
+                             "energy": round(self.energy, 2), "energyGained": round(energyGained, 2),
+                             "energyShared": self.lastEnergyShared, "energyStolen": self.lastEnergyStolen, "energyAction": self.lastEnergyAction,
                              "depression": self.depressed, "compositeHappiness": round(self.happiness, 1), "preyKilled": preyKilled,
                              "preyWealth": preyWealth, "tradePartners": tradePartners, "diseasesSpread": diseasesSpread, "mates": mates,
                              "neighbors": len(self.neighbors), "validMoves": self.lastValidMoves, "moveRank": self.lastMoveRank, "lendingPartners": loans,

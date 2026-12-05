@@ -6,7 +6,13 @@ MOVEMENT_SURVIVAL_POLICY = (
     "before metabolism, so consider current reserves plus those resources when "
     "choosing a move. Prioritize replenishing whichever resource is closest to "
     "its survival threshold, then build a safe surplus; do not rely on wealth "
-    "alone or trade survival for a small gain."
+    "alone or trade survival for a small gain. "
+    "Each agent also has an energy reserve and dies when it reaches 0. Moving "
+    "costs 2 energy, staying costs 1, sending a message costs 1, and "
+    "reproduction costs 150. Moving onto an energy source cell (E) collects "
+    "50 energy and removes that source until it regenerates. Agents may give "
+    "energy with 'Share: <id>-<amount>' or attack a visible agent with "
+    "'Attack: <id>' to remove it and take its energy."
 )
 
 CONVERSATION_POLICY = (

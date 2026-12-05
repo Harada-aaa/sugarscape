@@ -8,8 +8,10 @@ class Environment:
         self.sugarscape = sugarscape
         self.dummyCell = None
         self.equator = configuration["equator"] if configuration["equator"] >= 0 else math.ceil(self.height / 2)
+        self.globalMaxEnergy = configuration.get("globalMaxEnergy", 0)
         self.globalMaxSpice = configuration["globalMaxSpice"]
         self.globalMaxSugar = configuration["globalMaxSugar"]
+        self.energyRegrowRate = configuration.get("energyRegrowRate", 0)
         self.inGroupAgeAbsoluteRanges = configuration["ageistAbsoluteRanges"]
         self.inGroupAgeRelativeRange = configuration["ageistRelativeRange"]
         self.inGroupRaces = configuration["inGroupRaces"]
@@ -65,9 +67,17 @@ class Environment:
                 cellCurrSpice = self.grid[i][j].spice
                 cellMaxSugar = self.grid[i][j].maxSugar
                 cellMaxSpice = self.grid[i][j].maxSpice
+                cellMaxEnergy = self.grid[i][j].maxEnergy
                 cellSeason = self.grid[i][j].season
                 sugarRegrowth = min(cellCurrSugar + self.sugarRegrowRate, cellMaxSugar)
                 spiceRegrowth = min(cellCurrSpice + self.spiceRegrowRate, cellMaxSpice)
+                if self.sugarscape.configuration.get("energyEnabled", False):
+                    energyRegrowth = min(self.grid[i][j].energy + self.energyRegrowRate, cellMaxEnergy)
+                    if energyRegrowth != self.grid[i][j].energy:
+                        self.grid[i][j].energyLastProduced = energyRegrowth - self.grid[i][j].energy
+                    else:
+                        self.grid[i][j].energyLastProduced = 0
+                    self.grid[i][j].energy = energyRegrowth
                 self.grid[i][j].timestep = self.timestep
                 if self.seasonInterval > 0:
                     if self.timestep % self.seasonInterval == 0:
