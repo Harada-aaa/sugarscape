@@ -2,6 +2,8 @@ import json
 import urllib.error
 import urllib.request
 
+from .prompts import MOVEMENT_SURVIVAL_POLICY
+
 
 class VLLMClient:
     def __init__(self, endpoint, model, timeout, options=None):
@@ -42,7 +44,11 @@ class VLLMClient:
         prompt = {
             "agent": agent_state,
             "candidates": candidates,
-            "instruction": "Choose one candidate cell. Return only JSON in the form {\"candidate\": <integer>}."
+            "instruction": (
+                MOVEMENT_SURVIVAL_POLICY
+                + " Use recent memory and conversations as context, then choose one candidate cell. "
+                "Return only JSON in the form {\"candidate\": <integer>}."
+            )
         }
         try:
             answer = self._request(prompt)
@@ -58,7 +64,12 @@ class VLLMClient:
     def choose_cells(self, faction_state):
         prompt = {
             "faction": faction_state,
-            "instruction": "Choose one candidate for every agent. Return only JSON in the form {\"decisions\": {\"<agent id>\": <candidate integer>}}."
+            "instruction": (
+                MOVEMENT_SURVIVAL_POLICY
+                + " Use each agent's recent memory and conversations as context, then choose one "
+                "candidate for every agent. Return only JSON in the form "
+                "{\"decisions\": {\"<agent id>\": <candidate integer>}}."
+            )
         }
         try:
             answer = self._request(prompt)

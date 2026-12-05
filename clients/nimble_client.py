@@ -12,6 +12,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from .jev_client import JevClient
+from .prompts import MOVEMENT_SURVIVAL_POLICY
 
 
 def formatSystemOneEndpoint(endpoint):
@@ -67,8 +68,10 @@ class NimbleClient(JevClient):
             criteria[str(index)] = (
                 f"Candidate {candidate.get('candidate', index)}: "
                 f"move to position (x={candidate.get('x', 0)}, y={candidate.get('y', 0)}) "
-                f"with wealth {candidate.get('wealth', 0.0)} "
-                f"at distance {candidate.get('distance', candidate.get('range', 1))}"
+                f"with wealth {candidate.get('wealth', 0.0)}; sugar "
+                f"{candidate.get('sugar', 0.0)} and spice {candidate.get('spice', 0.0)} "
+                f"available for collection; distance "
+                f"{candidate.get('distance', candidate.get('range', 1))}"
             )
         return criteria
 
@@ -93,8 +96,8 @@ class NimbleClient(JevClient):
             questions[questionName] = {
                 "type": "choice",
                 "instructions": (
-                    f"For agent {agentID} in state.agents[{stateIndex}], select the best "
-                    "candidate cell to move to for maximum resource collection and agent survival."
+                    f"For agent {agentID} in state.agents[{stateIndex}], {MOVEMENT_SURVIVAL_POLICY} "
+                    "Use that agent's recent memory and conversations, then select a candidate cell."
                 ),
                 "criteria": self._formatCandidates(candidates),
             }

@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.request
 
+from .prompts import MOVEMENT_SURVIVAL_POLICY
+
 
 class NanoJevClient:
     def __init__(self, endpoint="http://127.0.0.1:8765", model="NanoJev", timeout=10, options=None):
@@ -28,6 +30,9 @@ class NanoJevClient:
             f"spiceMetabolism {agent_state.get('spiceMetabolism', 0)}, "
             f"happiness {agent_state.get('happiness', 0.0)}."
         )
+        memory = agent_state.get("memory", [])
+        if memory:
+            state_desc += f" Recent memory and conversations: {json.dumps(memory, ensure_ascii=False)}."
         criteria = {}
         for idx, cand in enumerate(candidates):
             key = str(idx)
@@ -36,7 +41,11 @@ class NanoJevClient:
             y = cand.get("y", 0)
             wealth = cand.get("wealth", 0.0)
             dist = cand.get("distance", cand.get("range", 1))
-            criteria[key] = f"Candidate {cand_idx}: move to position (x={x}, y={y}) with wealth {wealth} at distance {dist}"
+            criteria[key] = (
+                f"Candidate {cand_idx}: move to position (x={x}, y={y}) with wealth {wealth}, "
+                f"sugar {cand.get('sugar', 0.0)} and spice {cand.get('spice', 0.0)} available "
+                f"for collection at distance {dist}"
+            )
 
         return {
             "id": agent_id,
@@ -44,7 +53,10 @@ class NanoJevClient:
             "questions": {
                 "move": {
                     "type": "choice",
-                    "instructions": "Select the best candidate cell to move to for maximum resource collection and agent survival.",
+                    "instructions": (
+                        f"{MOVEMENT_SURVIVAL_POLICY} "
+                        "Use recent memory and conversations as context, then select a candidate cell."
+                    ),
                     "criteria": criteria
                 }
             }

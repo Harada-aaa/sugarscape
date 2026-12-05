@@ -4,6 +4,10 @@ import random
 import re
 import sys
 
+
+MEMORY_LENGTH = 3
+
+
 class Agent:
     def __init__(self, agentID, birthday, cell, configuration):
         self.ID = agentID
@@ -99,6 +103,7 @@ class Agent:
         self.lastTalkTimestep = -1
         self.lastTalkPartners = 0
         self.conversations = []
+        self.memory = []
         self.lastUniversalSpiceIncomeTimestep = 0
         self.lastUniversalSugarIncomeTimestep = 0
         self.lastValidMoves = 0
@@ -600,6 +605,41 @@ class Agent:
             self.updateHappiness()
             self.updateRuntimeStats()
             self.updateValues()
+            self.updateMemory()
+
+    def updateMemory(self):
+        conversations = [
+            {
+                "speaker": conversation["speaker"],
+                "listener": conversation["listener"],
+                "dialogue": conversation["dialogue"],
+            }
+            for conversation in self.conversations
+            if conversation["timestep"] == self.timestep
+        ]
+        memoryEntry = {
+            "timestep": self.timestep,
+            "state": {
+                "x": self.cell.x if self.cell else None,
+                "y": self.cell.y if self.cell else None,
+                "sugar": round(self.sugar, 2),
+                "spice": round(self.spice, 2),
+                "happiness": round(self.happiness, 2),
+            },
+            "action": {
+                "moveOptimal": self.lastMoveOptimal,
+                "moveRank": self.lastMoveRank,
+            },
+            "conversations": conversations,
+        }
+        if self.memory and self.memory[-1]["timestep"] == self.timestep:
+            self.memory[-1] = memoryEntry
+        else:
+            self.memory.append(memoryEntry)
+        self.memory = self.memory[-MEMORY_LENGTH:]
+
+    def getDecisionMemory(self):
+        return self.memory[-MEMORY_LENGTH:]
 
     def getTalkState(self):
         return {
@@ -868,9 +908,12 @@ class Agent:
                                 "spice": round(currentFactionAgent.spice, 2),
                                 "sugarMetabolism": currentFactionAgent.findSugarMetabolism(),
                                 "spiceMetabolism": currentFactionAgent.findSpiceMetabolism(),
-                                "happiness": round(currentFactionAgent.happiness, 2)
+                                "happiness": round(currentFactionAgent.happiness, 2),
+                                "memory": currentFactionAgent.getDecisionMemory()
                             },
                             "candidates": [{"candidate": index, "x": record["cell"].x, "y": record["cell"].y,
+                                            "sugar": round(record["cell"].sugar, 2),
+                                            "spice": round(record["cell"].spice, 2),
                                             "wealth": round(record["wealth"], 2), "distance": record["range"]}
                                            for index, record in enumerate(agentCandidates)]
                         })

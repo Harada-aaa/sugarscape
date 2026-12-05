@@ -9,6 +9,7 @@ from clients import ollama_client
 from clients import gemini_client
 from clients import jev_client
 from clients import kev_client
+from clients import nimble_client
 from clients import tev_client
 import sugarscape
 import agent
@@ -17,6 +18,37 @@ import environment
 
 
 class TestLLMClientsTalk(unittest.TestCase):
+    def test_jev_move_prompt_includes_memory_and_conversations(self):
+        client = jev_client.JevClient()
+        memory = [{"timestep": 1, "conversations": [{"dialogue": [{"message": "I will move east."}]}]}]
+
+        state, question = client._format_agent_state(
+            {"id": 1, "memory": memory},
+            [{"candidate": 0, "x": 1, "y": 2, "sugar": 2, "spice": 1, "wealth": 3, "distance": 1}]
+        )
+
+        self.assertIn("I will move east.", state["agent"])
+        self.assertIn("recent memory and conversations", question["instructions"])
+        self.assertIn("strictly above 0", question["instructions"])
+        self.assertIn("sugar 2 and spice 1 available for collection", question["criteria"]["0"])
+
+    def test_nimble_move_prompt_includes_survival_policy_and_cell_resources(self):
+        client = nimble_client.NimbleClient()
+        faction_state = [{
+            "agent": {"id": 1, "sugar": 1, "spice": 2, "sugarMetabolism": 1, "spiceMetabolism": 1},
+            "candidates": [
+                {"candidate": 0, "x": 1, "y": 2, "sugar": 2, "spice": 1, "wealth": 3, "distance": 1},
+                {"candidate": 1, "x": 2, "y": 2, "sugar": 1, "spice": 3, "wealth": 4, "distance": 2},
+            ],
+        }]
+        with patch.object(client, "_request", return_value={"answers": {"agent_1": {"choice": "0"}}}) as request:
+            result = client.choose_cells(faction_state)
+
+        self.assertEqual(result, {"1": 0})
+        question = request.call_args.args[1]["agent_1"]
+        self.assertIn("strictly above 0", question["instructions"])
+        self.assertIn("sugar 2 and spice 1 available for collection", question["criteria"]["0"])
+
     def test_tev1_client_choice_request(self):
         client = tev_client.TevClient()
         mock_response = MagicMock()
@@ -224,6 +256,46 @@ class TestAgentTalkIntegration(unittest.TestCase):
         self.assertEqual(len(s.conversations), 1)
         self.assertEqual(a1.lastTalkPartners, 1)
         self.assertEqual(a2.lastTalkPartners, 1)
+
+    def test_agent_memory_keeps_recent_states_and_conversations(self):
+        s = self._create_test_sugarscape()
+        a1 = self._create_agent_at(s, 1, 2, 2)
+        a2 = self._create_agent_at(s, 2, 2, 3)
+        a1.timestep = 2
+        s.llmClient.talk.return_value = [{"speaker": 1, "message": "Let's avoid competing for sugar."}]
+
+        a1.talk(a2)
+        a1.updateMemory()
+        for timestep in (3, 4):
+            a1.timestep = timestep
+            a1.updateMemory()
+
+        self.assertEqual([entry["timestep"] for entry in a1.getDecisionMemory()], [2, 3, 4])
+        self.assertEqual(
+            a1.getDecisionMemory()[0]["conversations"][0]["dialogue"][0]["message"],
+            "Let's avoid competing for sugar."
+        )
+
+    def test_move_decision_receives_agent_memory(self):
+        s = self._create_test_sugarscape()
+        a1 = self._create_agent_at(s, 1, 2, 2)
+        self._create_agent_at(s, 2, 2, 3)
+        a1.memory = [{
+            "timestep": 1,
+            "state": {"x": 2, "y": 2, "sugar": 5, "spice": 3, "happiness": 0.5},
+            "action": {"moveOptimal": True, "moveRank": 0},
+            "conversations": [{"speaker": 1, "listener": 2, "dialogue": [{"speaker": 2, "message": "I will move east."}]}],
+        }]
+        s.llmClient = MagicMock(spec=["choose_cells"])
+        s.llmClient.choose_cells.return_value = {"1": 0, "2": 0}
+
+        a1.findBestCell()
+
+        faction_states = [call.args[0] for call in s.llmClient.choose_cells.call_args_list]
+        agent_state = next(record["agent"] for faction in faction_states for record in faction if record["agent"]["id"] == 1)
+        self.assertEqual(agent_state["memory"], a1.getDecisionMemory())
+        candidates = next(record["candidates"] for faction in faction_states for record in faction if record["agent"]["id"] == 1)
+        self.assertTrue(all("sugar" in candidate and "spice" in candidate for candidate in candidates))
 
     def test_sugarscape_talk_helper(self):
         s = self._create_test_sugarscape()

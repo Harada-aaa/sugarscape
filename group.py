@@ -265,9 +265,12 @@ class Sugarscape(SugarscapeAgentMethods, SugarscapeSimulationMethods, Sugarscape
                         "spice": round(currentFactionAgent.spice, 2),
                         "sugarMetabolism": currentFactionAgent.findSugarMetabolism(),
                         "spiceMetabolism": currentFactionAgent.findSpiceMetabolism(),
-                        "happiness": round(currentFactionAgent.happiness, 2)
+                        "happiness": round(currentFactionAgent.happiness, 2),
+                        "memory": currentFactionAgent.getDecisionMemory()
                     },
                     "candidates": [{"candidate": index, "x": record["cell"].x, "y": record["cell"].y,
+                                    "sugar": round(record["cell"].sugar, 2),
+                                    "spice": round(record["cell"].spice, 2),
                                     "wealth": round(record["wealth"], 2), "distance": record["range"]}
                                    for index, record in enumerate(agentCandidates)]
                 })

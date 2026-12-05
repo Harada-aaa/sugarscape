@@ -143,6 +143,7 @@ A JSON configuration file can be passed to the simulation, overwriting the defau
 
 simulationMode: string
     Select "normal" for the built-in Sugarscape decision process, "llm" for text-based LLM clients, "jev" for Jev/NanoJev structured decision clients, or "hybrid" for the Ollama two-model hybrid. In LLM, Jev, and hybrid modes, one request is made per tribe and the response contains a decision for every living agent in that tribe. If tagging is disabled and an agent has no tribe, that agent uses its own request.
+    LLM-driven agents retain a rolling memory of their last three completed timesteps, including position, resources, movement outcome, and conversations. Movement prompts prioritize survival: agents consume sugarMetabolism sugar and spiceMetabolism spice each timestep, and die if either resource is below zero after consumption or is zero while its metabolism is positive. Prompts ask agents to prioritize a cell's collectible sugar and spice to keep post-metabolism reserves positive, especially for the resource closest to depletion; candidate data includes both resource amounts.
     Hybrid mode asks nimble-v3 to make simple decisions and passes difficult decisions (many or closely ranked candidates, or an agent near starvation) to qwen3. nimble-v3 is queried through Ollama's decision endpoint (/v1/systemone); qwen3 uses /api/generate with thinking disabled. Conversations use the same split.
     Default: "normal"
 
