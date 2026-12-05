@@ -79,7 +79,7 @@
         "environmentAgeistRelativeRange": -1,
         "environmentEquator": -1,
         "environmentFile": null,
-        "environmentHeight": 50,
+        "environmentHeight": 30,
         "environmentInGroupRaces": [],
         "environmentMaxCombatLoot": 0,
         "environmentMaxRaces": 0,
@@ -105,7 +105,7 @@
         "environmentTribePerQuadrant": true,
         "environmentUniversalSpiceIncomeInterval": 0,
         "environmentUniversalSugarIncomeInterval": 0,
-        "environmentWidth": 50,
+        "environmentWidth": 30,
         "environmentWraparound": true,
         "experimentalGroup": null,
         "headlessMode": false,
@@ -144,9 +144,9 @@
         "vllmOptions": {},
         "vllmTimeout": 10,
         "seed": 12345,
-        "startingAgents": 50,
+        "startingAgents": 30,
         "startingDiseases": 0,
         "startingDiseasesPerAgent": [0, 0],
-        "timesteps": 250
+        "timesteps": 200
     }
 }

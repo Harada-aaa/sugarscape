@@ -144,7 +144,7 @@
         "vllmOptions": {},
         "vllmTimeout": 10,
         "seed": 12345,
-        "startingAgents": 50,
+        "startingAgents": 30,
         "startingDiseases": 0,
         "startingDiseasesPerAgent": [0, 0],
         "timesteps": 200
