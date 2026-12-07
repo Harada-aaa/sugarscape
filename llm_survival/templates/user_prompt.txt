@@ -1,0 +1,30 @@
+Global Info: Num Agents: {{NUM_AGENTS}}
+
+Local View:
+(x,y)
+M=(0,0)
+{{LOCAL_VIEW_ENTRIES}}
+
+Your Status:
+Name: {{NAME}}
+Parent: {{PARENT}}
+Descendants: {{DESCENDANTS}}
+Current Energy: {{ENERGY}}
+Age (steps survived): {{AGE}}
+Shared Energy: {{SHARED_ENERGY}}
+Attacked by: {{ATTACKED_BY}}
+Memory:
+{{MEMORY}}
+
+Messages from nearby agents: {{MESSAGES}}
+Please summarize the current situation and what you want to do next.
+Summary:
+
+Please describe your thoughts and feelings.
+Thoughts:
+
+Please output the following {{N_ITEMS}} items in this format:
+Next Action (choose only one; {{ACTION_CHOICES}}):
+{{SOCIAL_OUTPUT_LINES}}
+Message (up to 250 characters):
+Memory (up to 1000 characters):

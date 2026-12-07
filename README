@@ -14,6 +14,12 @@ TkInter
 Usage:
 python sugarscape.py
 
+LLM survival simulation (spec v2):
+python3 -m llm_survival --conf config/survival_default.json
+python3 -m llm_survival --conf config/survival_default.json --mock --gui
+    See docs/survival_usage.md for mock runs, task configs, the Tkinter GUI,
+    logging, and replay.
+
 Social indicator plots:
 python3 log_result.py
     Read all JSON logs in logs/ and save PNG charts in assets/.
