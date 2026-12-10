@@ -20,6 +20,13 @@ python3 -m llm_survival --conf config/survival_default.json --mock --gui
     See docs/survival_usage.md for mock runs, task configs, the Tkinter GUI,
     logging, and replay.
 
+LLM survival log analysis:
+python3 survival_analysis.py
+    Analyze every survival log in logs/ and write per-run reports, CSV tables,
+    and PNG figures under assets/survival_analysis/<log-name>/.
+python3 survival_analysis.py --input logs/survival_ollama.jsonl
+    Analyze one log file. Use --no-plots to write only CSV/JSON/Markdown.
+
 Social indicator plots:
 python3 log_result.py
     Read all JSON logs in logs/ and save PNG charts in assets/.

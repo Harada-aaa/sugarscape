@@ -107,6 +107,47 @@ python3 -m llm_survival --conf config/survival_no_social.json
 python3 -m llm_survival --conf config/survival_default.json --replay-log logs/survival.jsonl
 ```
 
+## ログ解析
+
+`survival_analysis.py` は `llm_survival` が出力した JSONL / JSON ログを読み、
+人口、エネルギー、行動、イベント、LLM 呼び出しの統計を出力します。
+
+```bash
+# logs/ 以下のログをすべて解析
+python3 survival_analysis.py
+
+# 1つのログを解析
+python3 survival_analysis.py --input logs/survival_ollama.jsonl
+python3 survival_analysis.py --input logs/survival_ollama.jsonl \
+    --output assets/survival_analysis
+
+# CSV / JSON / Markdown のみ出力し、PNG は作成しない
+python3 survival_analysis.py --input logs --no-plots
+```
+
+既定の出力先は `assets/survival_analysis/` です。ログごとに
+`assets/survival_analysis/<ログ名>/` が作成され、次のファイルが出力されます。
+
+| ファイル | 内容 |
+|---|---|
+| `summary.md` | 実行概要、人口、エネルギー、イベント、LLM 統計、エージェント上位の日本語レポート |
+| `summary.json` | 同じ内容を機械処理しやすい形にしたもの |
+| `timeseries.csv` | ステップごとの人口、エネルギー分布、Gini、出生・死亡、行動、LLM レイテンシなど |
+| `agents.csv` | エージェントごとの最終状態、年齢、エネルギー、子孫数、世代、生存期間 |
+| `events.csv` | 移動・滞在・繁殖・攻撃・共有・メッセージ・死亡・資源取得のイベント一覧 |
+| `interactions.csv` | 攻撃・共有・繁殖・メッセージの行為者と対象の集計 |
+| `llm_calls.csv` | LLM 呼び出しごとの試行回数、レイテンシ、エラー、文字数 |
+| `overview.png` | 人口、エネルギー、Gini、行動、社会イベントの時系列 |
+| `energy_distribution.png` | エネルギーのパーセンタイル、総量、最終分布 |
+| `events.png` | イベント総数、死因、攻撃・共有・メッセージの時系列 |
+| `llm_performance.png` | レイテンシ、呼び出し数、リトライ、パースエラーの時系列 |
+| `agents.png` | 年齢とエネルギー、寿命、子孫数、世代分布 |
+| `spatial_heatmap.png` | セルごとのエージェント滞在回数とエネルギー源の存在回数 |
+
+複数ログを解析した場合は、出力先に `index.md` と `index.csv` も作成されます。
+PNG の作成には `matplotlib` と `numpy` が必要です。未導入の場合は図だけを
+スキップし、CSV / JSON / Markdown は出力します。
+
 ## テスト
 
 ```bash
