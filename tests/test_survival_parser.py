@@ -74,6 +74,90 @@ class TestParser(unittest.TestCase):
         self.assertEqual(normalize_next_action("stay"), "stay")
         self.assertIsNone(normalize_next_action("wait"))
 
+    def test_parenthetical_label_copied_from_prompt(self):
+        # LLMs frequently echo the parentheses around the action choices.
+        text = (
+            "Summary: s\nThoughts: t\n"
+            "Next Action (choose only one; y-1|x-1|y+1|x+1|stay|reproduce): y+1\n"
+            "Share:\nAttack: none\nMessage: hi\nMemory: m\n"
+        )
+        decision = parse_response(text)
+        self.assertEqual(decision.next_action, "y+1")
+        self.assertEqual(decision.parse_errors, [])
+
+    def test_bold_parenthetical_label_with_colon_inside_markdown(self):
+        text = (
+            "**Summary:** s\n**Thoughts:** t\n"
+            "**Next Action (choose only one; y-1|x-1|y+1|x+1|stay|reproduce):** x-1\n"
+            "**Share:**\n**Attack:** none\n"
+            "**Message (up to 250 characters):** hi\n"
+            "**Memory (up to 1000 characters):** m\n"
+        )
+        decision = parse_response(text)
+        self.assertEqual(decision.next_action, "x-1")
+        self.assertEqual(decision.message, "hi")
+        self.assertEqual(decision.memory, "m")
+        self.assertEqual(decision.parse_errors, [])
+
+    def test_social_fields_copied_from_prompt(self):
+        text = (
+            "Next Action: x+1\n"
+            "Share: <id>-<amount> (optional, id is the agent’s number, amount is "
+            "integer energy to share):\n"
+            "Attack: <id> (optional, id is the agent’s number of an adjacent agent "
+            "to attack, or ’none’):** none\n"
+            "Message: hi\nMemory: m\n"
+        )
+        decision = parse_response(text)
+        self.assertEqual(decision.next_action, "x+1")
+        self.assertIsNone(decision.share_id)
+        self.assertIsNone(decision.attack_id)
+        self.assertEqual(decision.parse_errors, [])
+
+        # The shorter format used by the current prompt may also be copied.
+        copied = (
+            "Next Action: stay\n"
+            "Share: <id>-<amount>, or none (id is the agent’s number)\n"
+            "Attack: <id>, or none (id is the agent’s number)\n"
+        )
+        decision = parse_response(copied)
+        self.assertIsNone(decision.share_id)
+        self.assertIsNone(decision.attack_id)
+        self.assertEqual(decision.parse_errors, [])
+
+    def test_agent_name_ids_and_alternative_none_words(self):
+        text = (
+            "Next Action: stay\n"
+            "Share: Agent7-20\n"
+            "Attack: Agent3\n"
+            "Message: none\nMemory: m\n"
+        )
+        decision = parse_response(text)
+        self.assertEqual(decision.share_id, 7)
+        self.assertEqual(decision.share_amount, 20)
+        self.assertEqual(decision.attack_id, 3)
+
+        for value in ("(optional)", "(none)", "**\n(none)", "Not necessary at this time"):
+            decision = parse_response(f"Next Action: stay\nShare: {value}\n")
+            self.assertIsNone(decision.share_id, value)
+            self.assertEqual(decision.parse_errors, [], value)
+
+    def test_choice_list_with_explicit_selection_after_colon(self):
+        decision = parse_response(
+            "Next Action: y-1|x-1|y+1|x+1|stay|reproduce: x-1\n"
+        )
+        self.assertEqual(decision.next_action, "x-1")
+
+    def test_full_width_colon(self):
+        decision = parse_response("Next Action：y-1\n")
+        self.assertEqual(decision.next_action, "y-1")
+
+    def test_message_starting_with_none_is_kept(self):
+        decision = parse_response(
+            "Next Action: stay\nMessage: None of the nearby agents has energy.\n"
+        )
+        self.assertEqual(decision.message, "None of the nearby agents has energy.")
+
 
 if __name__ == "__main__":
     unittest.main()

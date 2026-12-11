@@ -145,6 +145,11 @@ class TestUserPrompt(unittest.TestCase):
         self.assertIn("Share: <id>-<amount>", prompt_all)
         self.assertIn("Attack: <id>", prompt_all)
         self.assertIn("Please output the following five items", prompt_all)
+        # The choices must not sit inside the output label itself, otherwise
+        # models tend to copy the whole label and the action becomes unparsable.
+        self.assertIn("Action choices (choose exactly one):", prompt_all)
+        self.assertIn("\nNext Action:\n", prompt_all)
+        self.assertNotIn("Next Action (choose only one", prompt_all)
 
         config = SurvivalConfig(enable_reproduce=False, enable_share_attack=False)
         prompt_none = build_user_prompt(

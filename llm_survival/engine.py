@@ -16,6 +16,14 @@ from .parser import parse_response
 from .prompts import build_system_prompt, build_user_prompt
 
 
+RETRY_INSTRUCTION = (
+    "\n\nYour previous response could not be parsed. "
+    "Reply again using the labeled lines and put exactly one action token after "
+    "\"Next Action:\" (for example, \"Next Action: y+1\"). "
+    "Do not repeat the list of choices or the instructions."
+)
+
+
 class SurvivalEngine:
     def __init__(self, config: SurvivalConfig, llm_client: Any = None,
                  logger: Any = None, rng: random.Random | None = None):
@@ -118,14 +126,16 @@ class SurvivalEngine:
         decision: Decision | None = None
 
         for attempt in range(1, 4):
+            request_prompt = prompt if attempt == 1 else prompt + RETRY_INSTRUCTION
             started = time.perf_counter()
             try:
                 if hasattr(self.llm_client, "set_context"):
                     self.llm_client.set_context(step, agent.name)
-                response = self.llm_client.complete(self.system_prompt, prompt)
+                response = self.llm_client.complete(self.system_prompt, request_prompt)
                 latency_ms = (time.perf_counter() - started) * 1000
                 attempts.append({
                     "attempt": attempt,
+                    "prompt": request_prompt,
                     "response": response,
                     "error": None,
                     "latency_ms": latency_ms,
@@ -138,6 +148,7 @@ class SurvivalEngine:
                 latency_ms = (time.perf_counter() - started) * 1000
                 attempts.append({
                     "attempt": attempt,
+                    "prompt": request_prompt,
                     "response": "",
                     "error": f"{type(error).__name__}: {error}",
                     "latency_ms": latency_ms,
@@ -196,7 +207,7 @@ class SurvivalEngine:
                     agent=agent.name,
                     attempt=int(record["attempt"]),
                     system_prompt=self.system_prompt,
-                    user_prompt=prompts[agent.id],
+                    user_prompt=str(record.get("prompt", prompts[agent.id])),
                     response=str(record["response"]),
                     error=record["error"],
                     latency_ms=float(record["latency_ms"]),

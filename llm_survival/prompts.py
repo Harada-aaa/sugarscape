@@ -239,10 +239,9 @@ def social_output_lines(config: SurvivalConfig) -> str:
     if not config.enable_share_attack:
         return ""
     return (
-        "Share: <id>-<amount> (optional, id is the agent’s number, amount is integer "
-        "energy to share):\n"
-        "Attack: <id> (optional, id is the agent’s number of an adjacent agent to attack, "
-        "or ’none’):\n"
+        "Share: <id>-<amount>, or none (id is the agent’s number, amount is integer "
+        "energy to share)\n"
+        "Attack: <id>, or none (id is the agent’s number of an adjacent agent to attack)\n"
     )
 
 

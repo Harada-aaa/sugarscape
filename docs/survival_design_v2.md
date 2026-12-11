@@ -631,12 +631,17 @@ def apply_decision(agent, decision, step):
 応答全体を対象に、行頭の欄名でセクションを分割する。
 欄名は `Summary:`, `Thoughts:`, `Next Action:`, `Share:`, `Attack:`, `Message:`, `Memory:`。
 値は次の欄名の直前まで（複数行可）。大文字小文字は区別しない。
-Markdown の `**Next Action**:` のような装飾は、前処理で `*` を除去してから解析する。
 
-```python
-FIELD_ORDER = ["Summary", "Thoughts", "Next Action", "Share", "Attack", "Message", "Memory"]
-FIELD_RE = re.compile(r"^\s*{field}\s*:\s*", re.IGNORECASE | re.MULTILINE)
-```
+LLM がプロンプトのラベルをそのままコピーする場合があるため、次の揺れを許容する。
+
+- Markdown の強調（`**Next Action:**`, `*Next Action*:`）
+- 行頭の箇条書き・表の装飾（`- `, `* `, `| `, `1. ` など）
+- 欄名直後のプロンプト由来の括弧書き
+  （例：`Next Action (choose only one; y-1|x-1|...): y+1`）
+- 全角コロン（`：`）
+- 値の前後の Markdown 装飾（例：`Next Action: **y+1**`）
+
+実装は `llm_survival/parser.py` の `FIELD_RE` を参照。
 
 ### 6.2 各欄の解釈
 
@@ -644,14 +649,22 @@ FIELD_RE = re.compile(r"^\s*{field}\s*:\s*", re.IGNORECASE | re.MULTILINE)
 |---|---|---|
 | Summary | 文字列。前後空白を strip | `""` |
 | Thoughts | 文字列。前後空白を strip | `""` |
-| Next Action | 最初のトークンが `y-1`, `x-1`, `y+1`, `x+1`, `stay`, `reproduce` のいずれか | 同じプロンプトで最大 2 回再問い合わせ。それでも失敗なら `stay` |
-| Share | `(\d+)\s*-\s*(\d+)` | 共有しない |
-| Attack | `(\d+)` | 攻撃しない |
+| Next Action | 明示的な選択を優先し、有効なトークンを1つ取り出す | 2回目以降は修正指示を追記して最大 2 回再問い合わせ。それでも失敗なら `stay` |
+| Share | `<id>-<amount>` または `Agent<id>-<amount>` | 共有しない |
+| Attack | `<id>` または `Agent<id>` | 攻撃しない |
 | Message | 文字列。250 文字に切り詰め | 送信しない |
 | Memory | 文字列。1000 文字に切り詰め | `""` |
 
-- `Share`, `Attack`, `Message` の値が `none`（大文字小文字無視、前後空白無視）なら指定なし。
-- `Next Action` が不正な場合、応答全体を破棄して同じプロンプトを再送する。
+- `Share`, `Attack`, `Message` の値が none 相当なら指定なし。
+  none 相当には `none`, `null`, `n/a`, `(none)`, `(optional)`, `not necessary` などを含む。
+  ただし `Message` は値全体が none 相当の場合だけ送信しない。
+  `None of ...` で始まる文はメッセージとして送信する。
+- `Next Action` に複数の行動トークンが含まれる場合、`I choose y+1` のような
+  明示的な表現や、選択肢列挙後の `: x-1` を優先する。
+  明示的な選択がなければ最初の有効トークンを使う。
+- `Next Action` が不正な場合、応答全体を破棄して再問い合わせする。
+  2回目以降は、元のプロンプトに「Next Action に有効な行動を1つだけ書く」旨の
+  修正指示を追記する。このため再送プロンプトは初回と同一ではない。
   再送で得られた応答を新しい `Decision` として扱う。
 - 3 回目も不正なら `next_action = "stay"`。このとき他欄は最後の応答から取れるものを使う。
 - API 呼び出しが既定のリトライ後も失敗した場合、そのエージェントは `stay`。
@@ -667,6 +680,15 @@ FIELD_RE = re.compile(r"^\s*{field}\s*:\s*", re.IGNORECASE | re.MULTILINE)
 - `attack_id is None`
 - `message` は指定の文字列
 - `memory` は指定の文字列
+
+あわせて、次の揺れもテストする。
+
+- `Next Action (choose only one; ...):` のような括弧付きラベル
+- `**Next Action (choose only one; ...):**` のような Markdown 装飾
+- `Agent<id>` 形式の Share/Attack
+- `(none)`, `(optional)`, `not necessary` などの none 相当
+- 全角コロン `：`
+- 選択肢列挙後の `: x-1` のような明示的な選択
 
 ---
 
@@ -817,7 +839,7 @@ class LLMClient(Protocol):
 | ケース | 挙動 |
 |---|---|
 | LLM がタイムアウト | そのエージェントは `stay`。エラーをログ |
-| Next Action が不正 | 同じプロンプトで最大 2 回再問い合わせ。最終的に `stay` |
+| Next Action が不正 | 2回目以降は修正指示を追記して最大 2 回再問い合わせ。最終的に `stay` |
 | Share の対象が視界外 | 何もしない。エネルギー変化なし |
 | Share の対象が死亡 | 何もしない |
 | Share 量が負 | 0 に clamp。何もしない |
@@ -948,6 +970,8 @@ class LLMClient(Protocol):
    - 仕様に指定がないため設定しない（API 既定）。
 7. **Next Action 再試行時の他欄**
    - 応答全体を破棄して再問い合わせし、最新の応答を採用する。
+   - 2回目以降は、元のプロンプトに「Next Action に有効な行動を1つだけ書く」旨の
+     修正指示を追記する。
 8. **資源再生成の順序**
    - 死亡除去の後、年齢加算・ログの前に実行する。
 9. **1 セル複数エージェント**

@@ -192,6 +192,28 @@ class TestActions(unittest.TestCase):
         self.assertEqual(len(attempts), 3)
         self.assertEqual(decision.next_action, "stay")
 
+    def test_parse_retry_adds_a_correction_instruction(self):
+        engine = make_engine(make_config(grid_size=10))
+        agent = add_agent(engine, 0, 5, 5, 100)
+
+        class InvalidClient:
+            def __init__(self):
+                self.prompts = []
+
+            def complete(self, system_prompt, user_prompt):
+                self.prompts.append(user_prompt)
+                return response_text(next_action="dance")
+
+        client = InvalidClient()
+        engine.llm_client = client
+        decision, attempts = engine._decide_one(agent, "prompt", 1)
+        self.assertEqual(decision.next_action, "stay")
+        self.assertEqual(client.prompts[0], "prompt")
+        self.assertIn("could not be parsed", client.prompts[1])
+        self.assertIn("Next Action:", client.prompts[1])
+        self.assertEqual(attempts[0]["prompt"], "prompt")
+        self.assertIn("could not be parsed", attempts[1]["prompt"])
+
 
 if __name__ == "__main__":
     unittest.main()

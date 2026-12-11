@@ -23,8 +23,10 @@ Summary:
 Please describe your thoughts and feelings.
 Thoughts:
 
-Please output the following {{N_ITEMS}} items in this format:
-Next Action (choose only one; {{ACTION_CHOICES}}):
+Action choices (choose exactly one): {{ACTION_CHOICES}}
+After the "Next Action:" label, write exactly one of those choices (for example, y+1). Do not repeat the choice list.
+Please output the following {{N_ITEMS}} items in this format (one value per line; do not repeat these instructions):
+Next Action:
 {{SOCIAL_OUTPUT_LINES}}
 Message (up to 250 characters):
 Memory (up to 1000 characters):
