@@ -161,6 +161,27 @@ class TestLLMClientsTalk(unittest.TestCase):
             self.assertEqual(len(result), 2)
             self.assertEqual(result[0]["speaker"], 5)
 
+    def test_ollama_talk_prompt_explains_survival_and_grounding(self):
+        client = ollama_client.OllamaClient("http://127.0.0.1:11434", "test-model", 10)
+        states = {
+            "id": 5,
+            "sugar": 1,
+            "spice": 2,
+            "sugarMetabolism": 1,
+            "spiceMetabolism": 1,
+            "memory": [{"timestep": 1, "conversations": [{"dialogue": [{"message": "Let's forage together."}]}]}],
+        }
+        with patch.object(client, "_request", return_value={"dialogue": []}) as request:
+            client.talk(states, {"id": 6, "sugar": 5, "spice": 3})
+
+        prompt = request.call_args.args[0]
+        self.assertIn("Let's forage together.", str(prompt["speaker"]["memory"]))
+        instruction = request.call_args.args[0]["instruction"]
+        self.assertIn("die if a resource is below", instruction)
+        self.assertIn("sugarMetabolism sugar and spiceMetabolism spice", instruction)
+        self.assertIn("Do not invent resources", instruction)
+        self.assertIn("using the supplied IDs", instruction)
+
     def test_ollama_client_talk_parallel(self):
         client = ollama_client.OllamaClient("http://127.0.0.1:11434", "test-model", 10)
         mock_response = {"dialogue": [{"speaker": 0, "message": "Hi"}]}
@@ -227,11 +248,69 @@ class TestAgentTalkIntegration(unittest.TestCase):
     def test_agent_get_talk_state(self):
         s = self._create_test_sugarscape()
         a = self._create_agent_at(s, 1, 2, 3)
+        a.memory = [{"timestep": 1, "conversations": [{"dialogue": [{"message": "Forage east."}]}]}]
         state = a.getTalkState()
         self.assertEqual(state["id"], 1)
         self.assertEqual(state["sugar"], a.sugar)
         self.assertEqual(state["x"], 2)
         self.assertEqual(state["y"], 3)
+        self.assertEqual(state["memory"], a.memory)
+
+    def test_agent_log_contains_conversation_for_both_agents(self):
+        import csv
+        import io
+
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 2, 2)
+        listener = self._create_agent_at(s, 2, 2, 3)
+        speaker.timestep = 1
+        listener.timestep = 1
+        listener.updateRuntimeStats()
+
+        dialogue = [
+            {"speaker": 1, "message": 'I have sugar, "maybe".'},
+            {"speaker": 2, "message": "Let's forage together."},
+        ]
+        s.llmClient.talk.return_value = dialogue
+        conversation = speaker.talk(listener)
+        speaker.updateRuntimeStats()
+
+        self.assertEqual(speaker.runtimeStats["conversations"], [conversation])
+        self.assertEqual(listener.runtimeStats["conversations"], [conversation])
+
+        s.agentLog = io.StringIO()
+        s.logFormat = "csv"
+        s.agentLogStarted = False
+        s.startLog(s.agentLog)
+        rows = list(csv.reader(io.StringIO(s.agentLog.getvalue())))
+        headers = rows[0]
+        conversationIndex = headers.index("conversations")
+        for row in rows[1:]:
+            self.assertEqual(len(row), len(headers))
+            self.assertEqual(json.loads(row[conversationIndex]), [conversation])
+
+    def test_talk_uses_paper_sized_message_area(self):
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 2, 2)
+        self._create_agent_at(s, 2, 5, 5)
+        self._create_agent_at(s, 3, 6, 2)
+        s.configuration["agentTalkMaxNeighbors"] = 2
+        s.llmClient.talk.return_value = [{"speaker": 1, "message": "Let's forage nearby."}]
+
+        speaker.doTalk()
+
+        self.assertEqual(s.llmClient.talk.call_count, 1)
+        self.assertEqual(s.llmClient.talk.call_args_list[0].args[1]["id"], 2)
+
+    def test_talk_range_wraps_across_torus_edges(self):
+        s = self._create_test_sugarscape()
+        speaker = self._create_agent_at(s, 1, 0, 0)
+        self._create_agent_at(s, 2, s.environment.width - 1, s.environment.height - 1)
+        s.llmClient.talk.return_value = [{"speaker": 1, "message": "Hello."}]
+
+        speaker.doTalk()
+
+        self.assertEqual(s.llmClient.talk.call_count, 1)
 
     def test_agent_talk_success(self):
         s = self._create_test_sugarscape()
@@ -256,6 +335,23 @@ class TestAgentTalkIntegration(unittest.TestCase):
         self.assertEqual(len(s.conversations), 1)
         self.assertEqual(a1.lastTalkPartners, 1)
         self.assertEqual(a2.lastTalkPartners, 1)
+
+    def test_agent_talk_limits_each_message_length(self):
+        s = self._create_test_sugarscape()
+        a1 = self._create_agent_at(s, 1, 2, 2)
+        a2 = self._create_agent_at(s, 2, 2, 3)
+        s.configuration["agentTalkMaxLength"] = 250
+        s.llmClient.talk.return_value = [
+            {"speaker": 1, "message": "a" * 251},
+            {"speaker": 2, "message": "あ" * 251},
+        ]
+
+        conversation = a1.talk(a2)
+
+        self.assertEqual(len(conversation["dialogue"][0]["message"]), 250)
+        self.assertEqual(len(conversation["dialogue"][1]["message"]), 250)
+        self.assertEqual(s.llmClient.talk.call_args.args[0]["maxMessageLength"], 250)
+        self.assertEqual(a2.conversations[0]["dialogue"][1]["message"], "あ" * 250)
 
     def test_agent_memory_keeps_recent_states_and_conversations(self):
         s = self._create_test_sugarscape()

@@ -1,0 +1,10 @@
+{{GAME_FRAMING}}You can move [x+1, x-1, y+1, y-1] (requires 2 energy), stay (requires 1 energy), send a message to nearby agents in local view (requires 1 energy).{{REPRODUCE_CLAUSE}}
+
+There are energy sources (E) on the grid. If you move onto a cell with energy, you gain 50 energy and the source disappears.
+If your energy drops below zero, you die and are removed from the world.
+{{SURVIVAL_GOAL}}{{SOCIAL_ACTIONS}}
+Local view is your local view: a list of objects’ relative position within a certain range, each shown as its type and relative position from you.
+‘M=(0,0)’ is your position
+‘E=(dx,dy)’ is an energy source at relative position (dx,dy)
+‘2=(dx,dy)’ is another agent (ID 2) at relative position (dx,dy)
+{{TASK_LEGEND}}dx, dy are the difference from your position (you are always (0,0)). x-1 is west, x+1 is east, y-1 is north, y+1 is south.{{TASK_INSTRUCTIONS}}

@@ -3,7 +3,7 @@ import os
 import urllib.error
 import urllib.request
 
-from .prompts import MOVEMENT_SURVIVAL_POLICY
+from .prompts import CONVERSATION_POLICY, MOVEMENT_SURVIVAL_POLICY
 
 
 class GeminiClient:
@@ -96,7 +96,11 @@ class GeminiClient:
         prompt = {
             "speaker": speaker_state,
             "listener": listener_state,
-            "instruction": "Generate a short natural language conversation (1-2 sentences each) between these two nearby agents in Sugarscape. Return only JSON in the form {\"dialogue\": [{\"speaker\": <id>, \"message\": \"<sentence>\"}]}."
+            "instruction": (
+                CONVERSATION_POLICY
+                + f" Keep each individual message to at most "
+                f"{speaker_state.get('maxMessageLength', 250)} characters."
+            ),
         }
         try:
             answer = self._request(prompt)

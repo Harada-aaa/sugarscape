@@ -236,6 +236,7 @@ class SugarscapeSimulationMethods:
         neighborhoodMode = configs["neighborhoodMode"]
         selfishnessFactor = configs["agentSelfishnessFactor"]
         spiceMetabolism = configs["agentSpiceMetabolism"]
+        startingEnergy = configs.get("agentStartingEnergy", [0, 0])
         startingSpice = configs["agentStartingSpice"]
         startingSugar = configs["agentStartingSugar"]
         sugarMetabolism = configs["agentSugarMetabolism"]
@@ -275,6 +276,7 @@ class SugarscapeSimulationMethods:
                           "maxFriends": {"endowments": [], "curr": maxFriends[0], "min": maxFriends[0], "max": maxFriends[1]},
                           "movement": {"endowments": [], "curr": movement[0], "min": movement[0], "max": movement[1]},
                           "selfishnessFactor": {"endowments": [], "curr": selfishnessFactor[0], "min": selfishnessFactor[0], "max": selfishnessFactor[1]},
+                          "startingEnergy": {"endowments": [], "curr": startingEnergy[0], "min": startingEnergy[0], "max": startingEnergy[1]},
                           "spice": {"endowments": [], "curr": startingSpice[0], "min": startingSpice[0], "max": startingSpice[1]},
                           "spiceMetabolism": {"endowments": [], "curr": spiceMetabolism[0], "min": spiceMetabolism[0], "max": spiceMetabolism[1]},
                           "sugar": {"endowments": [], "curr": startingSugar[0], "min": startingSugar[0], "max": startingSugar[1]},

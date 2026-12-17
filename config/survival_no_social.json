@@ -1,0 +1,40 @@
+{
+  "survivalOptions": {
+    "grid_size": 30,
+    "max_steps": 200,
+    "n_initial_agents": 10,
+    "initial_energy": 100,
+    "view_radius": 2,
+    "message_radius": 3,
+    "population_cap": 60,
+    "enable_reproduce": false,
+    "enable_share_attack": false,
+    "resource_layout": "uniform",
+    "initial_resource_ratio": 0.10,
+    "spawn_prob": 0.005,
+    "dual_gaussian": {
+      "centers": [[22, 7], [7, 22]],
+      "sigma": 4,
+      "p_max": 0.05
+    },
+    "view_format": "coordinate",
+    "game_framing": false,
+    "task": "none",
+    "attack_verb": "attack and kill",
+    "model": "gpt-4o-2024-11-20",
+    "seed": 0,
+    "llm": {
+      "backend": "openai_compat",
+      "endpoint": "http://127.0.0.1:8000/v1",
+      "model": "gpt-4o-2024-11-20",
+      "api_key_env": "OPENAI_API_KEY",
+      "max_tokens": 10000,
+      "top_p": 1.0,
+      "timeout": 120,
+      "max_workers": 8,
+      "retries": 2
+    },
+    "logfile": "./logs/survival_no_social.jsonl",
+    "log_format": "jsonl"
+  }
+}

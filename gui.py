@@ -739,10 +739,14 @@ class GUI:
         if cell != None:
             cellSeason = cell.season if cell.season != None else '-'
             cellStats = f"Cell: ({cell.x},{cell.y}) | Sugar: {cell.sugar}/{cell.maxSugar} | Spice: {cell.spice}/{cell.maxSpice} | Pollution: {round(cell.pollution, 2)} | Season: {cellSeason}"
+            if self.sugarscape.configuration.get("energyEnabled", False):
+                cellStats += f" | Energy: {cell.energy}/{cell.maxEnergy}"
             agent = cell.agent
             if agent != None:
                 agentStats = f"Agent: {str(agent)} | Age: {agent.age} | Vision: {round(agent.findVision(), 2)} | Movement: {round(agent.findMovement(), 2)} | "
                 agentStats += f"Sugar: {round(agent.sugar, 2)} | Spice: {round(agent.spice, 2)} | "
+                if self.sugarscape.configuration.get("energyEnabled", False):
+                    agentStats += f"Energy: {round(agent.energy, 2)} | "
                 agentStats += f"Metabolism: {round(((agent.findSugarMetabolism() + agent.findSpiceMetabolism()) / 2), 2)} | Decision Model: {agent.decisionModel} | Tribe: {agent.tribe} | Race: {agent.race}"
             else:
                 agentStats = self.defaultAgentString
@@ -787,6 +791,8 @@ class GUI:
         self.sugarscape.updateRuntimeStats()
         stats = self.sugarscape.runtimeStats
         statsString = f"Timestep: {self.sugarscape.timestep} | Agents: {stats['population']} | Metabolism: {stats['meanMetabolism']} | Movement: {stats['meanMovement']} | Vision: {stats['meanVision']} | Gini: {stats['giniCoefficient']} | Trade Price: {stats['meanTradePrice']} | Trade Volume: {stats['tradeVolume']}"
+        if self.sugarscape.configuration.get("energyEnabled", False):
+            statsString += f" | Mean Energy: {stats['meanEnergy']} | Energy Deaths: {stats['agentEnergyDeaths']}"
         label = self.widgets["statsLabel"]
         label.config(text=statsString)
         if self.highlightedCell != None:

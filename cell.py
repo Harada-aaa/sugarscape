@@ -9,6 +9,9 @@ class Cell:
         self.maxSpice = maxSpice
 
         self.agent = None
+        self.energy = 0
+        self.energyLastProduced = 0
+        self.maxEnergy = 0
         self.hemisphere = "north" if self.x >= self.environment.equator else "south"
         self.neighbors = {}
         self.pollution = 0
@@ -129,6 +132,9 @@ class Cell:
     def resetAgent(self):
         self.agent = None
 
+    def resetEnergy(self):
+        self.energy = 0
+
     def resetSpice(self):
         self.spice = 0
 
@@ -145,6 +151,8 @@ class Cell:
         string = ""
         if self.agent != None:
             string = "-A-"
+        elif self.energy > 0:
+            string = f"E{str(self.sugar)}/{str(self.spice)}"
         else:
             string = f"{str(self.sugar)}/{str(self.spice)}"
         return string

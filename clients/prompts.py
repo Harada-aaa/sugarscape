@@ -6,5 +6,25 @@ MOVEMENT_SURVIVAL_POLICY = (
     "before metabolism, so consider current reserves plus those resources when "
     "choosing a move. Prioritize replenishing whichever resource is closest to "
     "its survival threshold, then build a safe surplus; do not rely on wealth "
-    "alone or trade survival for a small gain."
+    "alone or trade survival for a small gain. "
+    "Each agent also has an energy reserve and dies when it reaches 0. Moving "
+    "costs 2 energy, staying costs 1, sending a message costs 1, and "
+    "reproduction costs 300. Moving onto an energy source cell (E) collects "
+    "50 energy and removes that source until it regenerates. Agents may give "
+    "energy with 'Share: <id>-<amount>' or attack a visible agent with "
+    "'Attack: <id>' to remove it and take its energy."
+)
+
+CONVERSATION_POLICY = (
+    "Exchange brief natural-language messages between these nearby Sugarscape agents. "
+    "Use each agent's supplied current state for present facts and recent memory for "
+    "continuity; remembered statements are not proof of current conditions. Compare "
+    "sugar and spice reserves with their metabolisms when relevant, and discuss "
+    "survival, local resources, or possible cooperation. Each timestep agents consume "
+    "sugarMetabolism sugar and spiceMetabolism spice, and die if a resource is below "
+    "zero or is zero while its metabolism is positive. Encourage gathering enough "
+    "of a scarce resource to keep post-consumption reserves above zero. Do not invent resources, "
+    "location details, past events, completed trades, moves, or promises. Return "
+    "exactly one short message per agent, using the supplied IDs, as JSON in the "
+    "form {\"dialogue\": [{\"speaker\": <id>, \"message\": \"<sentence>\"}]}."
 )

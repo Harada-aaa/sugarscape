@@ -1,5 +1,6 @@
 """Statistics and log output methods for Sugarscape."""
 
+import csv
 import json
 import math
 import sys
@@ -247,6 +248,7 @@ class SugarscapeStatisticsMethods:
         agentAgingDeaths = 0
         agentCombatDeaths = 0
         agentDiseaseDeaths = 0
+        agentEnergyDeaths = 0
         agentLastMoveOptimalityPercentage = 0
         agentMoves = 0
         agentMeanTimeToLive = 0
@@ -298,6 +300,10 @@ class SugarscapeStatisticsMethods:
         meanValidMoves = 0
         meanMoveRank = 0
         meanMoveDifferenceFromOptimal = 0
+        meanEnergy = 0
+        energyCollected = 0
+        energyShared = 0
+        energyStolen = 0
 
         for agent in self.agents:
             if group != None and agent.isInGroup(group, notInGroup) == False:
@@ -313,6 +319,10 @@ class SugarscapeStatisticsMethods:
             meanAge += agent.age
             meanAgeismFactor += agent.decisionModelAgeismFactor
             meanWealth += agentWealth
+            meanEnergy += agent.energy
+            energyCollected += agent.lastEnergyGained
+            energyShared += agent.lastEnergyShared
+            energyStolen += agent.lastEnergyStolen
             meanHappiness += agent.happiness
             meanRacismFactor += agent.decisionModelRacismFactor
             meanSexismFactor += agent.decisionModelSexismFactor
@@ -421,6 +431,7 @@ class SugarscapeStatisticsMethods:
             agentCombatDeaths += 1 if agent.causeOfDeath == "combat" else 0
             agentDiseaseDeaths += 1 if agent.diseaseDeath == True else 0
             agentStarvationDeaths += 1 if agent.causeOfDeath == "starvation" else 0
+            agentEnergyDeaths += 1 if agent.causeOfDeath == "energy" else 0
             if group != None and agent.isInGroup(group):
                 combatExperimentalToControl += agent.combatWithControlGroup
                 combatExperimentalToExperimental += agent.combatWithExperimentalGroup
@@ -501,6 +512,7 @@ class SugarscapeStatisticsMethods:
             meanTradePrice = round(meanTradePrice / numTraders, 2) if numTraders > 0 else 0
             meanVision = round(meanVision / numAgents, 2)
             meanWealth = round(meanWealth / numAgents, 2)
+            meanEnergy = round(meanEnergy / numAgents, 2)
             meanWealthHappiness = round(meanWealthHappiness / numAgents, 2)
             minWealth = round(minWealth, 2)
             remainingRaces = len(races)
@@ -536,6 +548,7 @@ class SugarscapeStatisticsMethods:
             meanSocialHappiness = 0
             meanVision = 0
             meanWealth = 0
+            meanEnergy = 0
             meanWealthHappiness = 0
             minWealth = 0
             remainingRaces = 0
@@ -574,7 +587,10 @@ class SugarscapeStatisticsMethods:
                         "diseaseEffectiveReproductionRate": diseaseEffectiveReproductionRate, "diseaseIncidence": diseaseIncidence,
                         "diseasePrevalence": diseasePrevalence, "agentLastMoveOptimalityPercentage": agentLastMoveOptimalityPercentage,
                         "meanAgeismFactor": meanAgeismFactor, "meanRacismFactor": meanRacismFactor, "meanSexismFactor": meanSexismFactor,
-                        "loanVolume": loanVolume, "moveSpace": moveSpace
+                        "loanVolume": loanVolume, "moveSpace": moveSpace,
+                        "meanEnergy": meanEnergy, "energyCollected": energyCollected,
+                        "energyShared": energyShared, "energyStolen": energyStolen,
+                        "agentEnergyDeaths": agentEnergyDeaths
                         }
 
         controlInteractionStats = {"combatControlGroupToControlGroup": combatControlToControl, "combatControlGroupToExperimentalGroup": combatControlToExperimental,
@@ -634,13 +650,12 @@ class SugarscapeStatisticsMethods:
             logString = ""
             # Ensure consistent ordering for CSV format
             if log == self.agentLog:
+                writer = csv.writer(log, lineterminator="\n")
                 for agentStats in stats:
-                    for stat in agentStats:
-                        if logString == "":
-                            logString += f"{agentStats[stat]}"
-                        else:
-                            logString += f",{agentStats[stat]}"
-                    logString += "\n"
+                    writer.writerow([
+                        json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else value
+                        for value in agentStats.values()
+                    ])
             else:
                 for stat in sorted(stats):
                     if logString == "":

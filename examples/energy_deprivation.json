@@ -1,0 +1,20 @@
+{
+    "__README__": "Agent survival with the energy subsystem enabled and a starting energy of 20, demonstrating energy death, action costs, collectible energy sources, and sharing and attacking.",
+    "agentEnergyMessageCost": 1,
+    "agentEnergyMovementCost": 2,
+    "agentEnergyPopulationLimit": 60,
+    "agentEnergyReproductionCost": 150,
+    "agentEnergyStayCost": 1,
+    "agentStartingEnergy": [20, 20],
+    "agentStartingSugar": [10, 40],
+    "energyEnabled": true,
+    "environmentEnergyPeaks": [[35, 15, 50], [15, 35, 50]],
+    "environmentEnergyRegrowRate": 1,
+    "environmentHeight": 50,
+    "environmentMaxEnergy": 50,
+    "environmentSugarRegrowRate": 1,
+    "environmentWidth": 50,
+    "seed": 12345,
+    "startingAgents": 250,
+    "timesteps": 500
+}
