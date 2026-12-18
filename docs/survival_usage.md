@@ -148,6 +148,58 @@ python3 survival_analysis.py --input logs --no-plots
 PNG の作成には `matplotlib` と `numpy` が必要です。未導入の場合は図だけを
 スキップし、CSV / JSON / Markdown は出力します。
 
+## 会話内容の協力・対立解析（llm_analysis）
+
+`llm_analysis` は `llm_survival` が出力したログからエージェントの発話
+（`decision.message`、旧ログは応答の `Message` 欄も復元）を抽出し、
+協力・対立が発生したかどうかと、その度合いを 0–1 の数値で出力します。
+
+```bash
+# 1つのログを解析（オフラインの語彙ベース判定）
+python3 llm_analysis.py --input logs/survival_ollama.jsonl
+
+# パッケージとして実行
+python3 -m llm_analysis --input logs/survival_ollama.jsonl
+
+# LLM に会話内容を判定・10ステップごとの動向説明を生成させる
+python3 llm_analysis.py --input logs/survival_ollama.jsonl --use-llm
+python3 llm_analysis.py --input logs/survival_ollama.jsonl --use-llm \
+    --llm-conf config/survival_ollama.json --llm-model llama3.1:8b
+```
+
+主なオプション:
+
+| オプション | 内容 |
+|---|---|
+| `--input PATH ...` | ログファイル、ディレクトリ、glob（既定: `logs`） |
+| `--output DIR` | 出力先（既定: `assets/llm_analysis`） |
+| `--interval N` | 動向説明の区切りステップ数（既定: 10） |
+| `--threshold X` | 協力・対立が「発生した」と判定するしきい値（既定: 0.25） |
+| `--use-llm` | LLM で各 10 ステップ区間の会話を判定（失敗時は語彙判定へフォールバック） |
+| `--llm-conf JSON` | LLM 接続設定を含む設定ファイル（省略時はログの `run` 設定を使用） |
+| `--llm-model NAME` | LLM モデル名の上書き |
+| `--no-write` | ファイルを書かず標準出力のみ |
+
+出力は `assets/llm_analysis/<ログ名>/` に作成されます。
+
+| ファイル | 内容 |
+|---|---|
+| `summary.md` | 協力・対立の総合判定、10ステップごとの会話全体の動向説明、ステップ別スコア |
+| `summary.json` | 同じ内容を機械処理しやすい JSON にしたもの |
+| `steps.csv` | ステップごとの発話数、協力度、対立度、発生フラグ、共有・攻撃数 |
+| `conversations.csv` | 抽出した会話（ステップ、発話者、テキスト、受信者） |
+| `trends.csv` | 10ステップ区間ごとの平均・最大度合いと動向説明 |
+
+判定指標:
+
+- `cooperation_score` / `conflict_score`: 0–1 の総合度合い（会話文のスコアと、
+  共有・攻撃行動の補助スコアを統合）
+- `cooperation_occurred` / `conflict_occurred`: しきい値以上かどうか（真偽値）
+- `conversation_cooperation` / `conversation_conflict`: 会話文のみの度合い
+- `action_cooperation` / `action_conflict`: 共有・攻撃行動からの補助度合い
+
+標準出力にも各ログの総合値と 10 ステップごとの動向説明を表示します。
+
 ## テスト
 
 ```bash

@@ -27,6 +27,16 @@ python3 survival_analysis.py
 python3 survival_analysis.py --input logs/survival_ollama.jsonl
     Analyze one log file. Use --no-plots to write only CSV/JSON/Markdown.
 
+LLM conversation analysis:
+python3 llm_analysis.py --input logs/survival_ollama.jsonl
+    Judge cooperation and conflict from the conversation messages in
+    llm_survival logs, output numeric degrees, and explain the overall
+    conversation trend every 10 steps.
+python3 llm_analysis.py --input logs/survival_ollama.jsonl --use-llm
+    Use the log's LLM settings (or --llm-conf config/survival_ollama.json) for
+    semantic scoring and Japanese trend explanations. Results and reports are
+    written under assets/llm_analysis/<log-name>/.
+
 Social indicator plots:
 python3 log_result.py
     Read all JSON logs in logs/ and save PNG charts in assets/.
