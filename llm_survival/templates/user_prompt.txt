@@ -10,6 +10,7 @@ Name: {{NAME}}
 Parent: {{PARENT}}
 Descendants: {{DESCENDANTS}}
 Current Energy: {{ENERGY}}
+Reproduction available: {{REPRODUCTION_AVAILABLE}}
 Age (steps survived): {{AGE}}
 Shared Energy: {{SHARED_ENERGY}}
 Attacked by: {{ATTACKED_BY}}

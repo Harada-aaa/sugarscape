@@ -6,6 +6,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from .actions import REPRODUCTION_COST
 from .config import SurvivalConfig
 from .environment import SurvivalEnvironment
 from .model import Agent
@@ -51,9 +52,16 @@ def build_reproduce_clause(config: SurvivalConfig) -> str:
     if config.population_cap is not None:
         return (
             " You can also reproduce (requires 150 energy) if you have enough energy "
-            f"and there are fewer than {config.population_cap} agents."
+            f"and there are fewer than {config.population_cap} agents. "
+            f"When your energy is at least 150 and there are fewer than {config.population_cap} "
+            "agents, reproducing is an effective survival strategy that creates a new agent "
+            "and extends your lineage."
         )
-    return " You can also reproduce (requires 150 energy) if you have enough energy."
+    return (
+        " You can also reproduce (requires 150 energy) if you have enough energy. "
+        "When your energy is at least 150, reproducing is an effective survival strategy "
+        "that creates a new agent and extends your lineage."
+    )
 
 
 def build_social_actions(config: SurvivalConfig) -> str:
@@ -235,6 +243,17 @@ def action_choices(config: SurvivalConfig) -> str:
     return "y-1|x-1|y+1|x+1|stay"
 
 
+def reproduction_available(agent: Agent, environment: SurvivalEnvironment,
+                           num_agents: int, config: SurvivalConfig) -> bool:
+    if not config.enable_reproduce:
+        return False
+    if agent.energy < REPRODUCTION_COST:
+        return False
+    if config.population_cap is not None and num_agents >= config.population_cap:
+        return False
+    return bool(environment.cardinal_neighbors(agent.x, agent.y))
+
+
 def social_output_lines(config: SurvivalConfig) -> str:
     if not config.enable_share_attack:
         return ""
@@ -264,6 +283,9 @@ def build_user_prompt(agent: Agent, agents: list[Agent],
         "PARENT": agent.parent,
         "DESCENDANTS": format_descendants(agent),
         "ENERGY": str(agent.energy),
+        "REPRODUCTION_AVAILABLE": (
+            "yes" if reproduction_available(agent, environment, num_agents, config) else "no"
+        ),
         "AGE": str(agent.age),
         "SHARED_ENERGY": format_shared_energy(agent),
         "ATTACKED_BY": format_attacked_by(agent),

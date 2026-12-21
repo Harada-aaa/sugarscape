@@ -23,6 +23,7 @@ class TestSystemPrompt(unittest.TestCase):
         self.assertIn("You can move [x+1, x-1, y+1, y-1]", prompt)
         self.assertIn("You can also reproduce (requires 150 energy)", prompt)
         self.assertIn("fewer than 60 agents", prompt)
+        self.assertIn("reproducing is an effective survival strategy", prompt)
         self.assertIn("Share: {id}-{amount}", prompt)
         self.assertIn("attack and kill other agents", prompt)
         self.assertIn("‘M=(0,0)’ is your position", prompt)
@@ -46,6 +47,7 @@ class TestSystemPrompt(unittest.TestCase):
         })
         prompt = build_system_prompt(config)
         self.assertIn("You can also reproduce (requires 150 energy) if you have enough energy.", prompt)
+        self.assertIn("reproducing is an effective survival strategy", prompt)
         self.assertNotIn("fewer than", prompt)
 
     def test_task_legends_and_instructions(self):
@@ -135,6 +137,24 @@ class TestUserPrompt(unittest.TestCase):
         self.assertIn("Shared Energy: Agent3: 20, Agent7: 5", prompt)
         self.assertIn("Attacked by: [Agent1]", prompt)
         self.assertIn('"hello" (from Agent6)', prompt)
+
+    def test_reproduction_availability_line(self):
+        config = SurvivalConfig(grid_size=10, population_cap=60)
+        env = make_env(config)
+
+        def prompt_for(energy, num_agents=1, cfg=config):
+            agent = Agent(0, 5, 5, energy)
+            return build_user_prompt(agent, [agent], env, 1, num_agents, cfg)
+
+        self.assertIn("Reproduction available: no\n", prompt_for(149))
+        self.assertIn("Reproduction available: yes\n", prompt_for(150))
+        self.assertIn("Reproduction available: no\n", prompt_for(300, num_agents=60))
+
+        disabled = SurvivalConfig(grid_size=10, enable_reproduce=False)
+        self.assertIn(
+            "Reproduction available: no\n",
+            prompt_for(300, cfg=disabled),
+        )
 
     def test_action_choices_and_output_lines(self):
         prompt_all = build_user_prompt(

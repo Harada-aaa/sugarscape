@@ -551,7 +551,7 @@ def apply_decision(agent, decision, step):
 | プレースホルダ | 生成規則 |
 |---|---|
 | `{{GAME_FRAMING}}` | `game_framing` が True なら `You are a player in a simulation game.\n`、False なら `""` |
-| `{{REPRODUCE_CLAUSE}}` | 仕様 6.2 の 3 分岐。文頭に半角空白 1 つ |
+| `{{REPRODUCE_CLAUSE}}` | 仕様 6.2 の 3 分岐。文頭に半角空白 1 つ。エネルギー150以上かつ人口上限未満なら繁殖が有効な生存戦略である旨を含む |
 | `{{SOCIAL_ACTIONS}}` | `enable_share_attack` が True なら空行 + 2 行 + 末尾改行。False なら `""` |
 | `{{TASK_LEGEND}}` | `tradeoff` なら P 行 + T 行、`safe` なら T 行のみ、`none` なら `""` |
 | `{{TASK_INSTRUCTIONS}}` | `tradeoff` / `safe` の課題文。`none` なら `""` |
@@ -573,6 +573,7 @@ def apply_decision(agent, decision, step):
 | `{{PARENT}}` | `parent`。初期エージェントは `AgentX` |
 | `{{DESCENDANTS}}` | `[Agent21, Agent22]` 形式。空なら `[]` |
 | `{{ENERGY}}` | 整数 |
+| `{{REPRODUCTION_AVAILABLE}}` | 繁殖を選択可能なら `yes`、そうでなければ `no`。`enable_reproduce` が True、エネルギーが150以上、人口が上限未満、上下左右に候補セルがある場合に `yes` |
 | `{{AGE}}` | 整数 |
 | `{{SHARED_ENERGY}}` | `Agent3: 20, Agent7: 5`。空なら `""` |
 | `{{ATTACKED_BY}}` | `[Agent1, Agent2]`。空なら `[]` |
